@@ -205,6 +205,9 @@ export default function Settings() {
           <Field label={`Đếm ngược phản xạ: ${s.countdownSec} giây`} hint="Khuyến nghị bắt đầu 8s, giảm dần xuống 5s">
             <input type="range" min="5" max="8" step="1" value={s.countdownSec} onChange={(e) => set({ countdownSec: Number(e.target.value) })} className="w-full" />
           </Field>
+          <Field label={`Gõ thay vì nói: cộng thêm ${s.typeExtraSec ?? 10} giây`} hint="Khi gõ câu trả lời trong hội thoại, đồng hồ được cộng thêm; bắt đầu gõ là dừng đồng hồ (thời gian gõ không tính)">
+            <input type="range" min="0" max="30" step="1" value={s.typeExtraSec ?? 10} onChange={(e) => set({ typeExtraSec: Number(e.target.value) })} className="w-full" />
+          </Field>
           <Field label={`Mục tiêu mỗi ngày: ${s.dailyGoalMin} phút`}>
             <input type="range" min="60" max="120" step="10" value={s.dailyGoalMin} onChange={(e) => set({ dailyGoalMin: Number(e.target.value) })} className="w-full" />
           </Field>
