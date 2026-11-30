@@ -559,6 +559,30 @@ export async function testConnection() {
   return !!r.ok
 }
 
+// Giải thích một cụm dài / cả câu người học bôi đen: dịch tự nhiên + tách cụm đáng học
+export function explainPhrase({ text, context }) {
+  return askJson(
+    `You are a bilingual English→Vietnamese tutor for a Vietnamese graduate student (semiconductor physics, optics, daily life in Taiwan). Return JSON only.`,
+    `Selected English text: "${text.slice(0, 800)}"\nSurrounding context: "${(context || '').slice(0, 500)}"
+Return JSON: {"vi": "bản dịch tiếng Việt tự nhiên, đúng ngữ cảnh",
+ "chunks": [{"en": "useful chunk/collocation/term copied exactly from the text", "vi": "nghĩa trong câu này", "note": "tiếng Việt, ngắn: cách dùng / cách đọc nếu là số-ký hiệu-thuật ngữ"}] (2-6, most useful first),
+ "grammar_vi": "1-2 câu tiếng Việt về cấu trúc ngữ pháp đáng chú ý (rỗng nếu không có)"}`,
+    { maxMs: 25000, temperature: 0.3 }
+  )
+}
+
+// Cách đọc một thuật ngữ/ký hiệu: cách đọc khác (đúng), cách đọc sai hay gặp của người Việt + vì sao, thêm ví dụ
+export function explainReading({ en, vi, sym, ex }) {
+  return askJson(
+    `You are a scientific English speaking coach for Vietnamese graduate students in semiconductor physics/optics. Be accurate; only list readings native researchers really use. Return JSON only.`,
+    `Term (as spoken): "${en}"${sym ? `\nWritten notation: ${sym}` : ''}\nVietnamese: ${vi || '?'}\nExample: ${ex || ''}
+Return JSON: {"ok": [{"say": "another correct way to read/say it", "note": "tiếng Việt: khi nào dùng, sắc thái"}] (1-3),
+ "no": [{"say": "a wrong reading Vietnamese learners often produce", "why": "tiếng Việt: vì sao sai / người nghe sẽ hiểu nhầm thế nào"}] (2-3),
+ "more": [{"sym": "another short written example in the same field", "say": "how to read it aloud"}] (2-3)}`,
+    { maxMs: 25000, temperature: 0.3 }
+  )
+}
+
 // Mở rộng cụm từ: đồng nghĩa, trái nghĩa, liên quan, ví dụ văn nói
 export function enrichChunk({ en, vi }) {
   return askJson(

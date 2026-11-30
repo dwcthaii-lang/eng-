@@ -12,6 +12,8 @@ import { aiEnabled, generateUnitItems, generateUnit } from '../lib/ai'
 import { capDueVocab } from '../lib/srs'
 import { useHotkeys } from '../lib/hotkeys'
 import { today } from '../lib/date'
+import { ReadNotes, altReadings } from '../components/ReadNotes'
+import { readNotesFor } from '../data/readNotes'
 import { useMic, MicButton, LiveTranscript, TypeFallback } from '../components/Mic'
 import { ChunkCluster } from '../components/ChunkCluster'
 import { SentenceVi } from '../components/SentenceVi'
@@ -374,6 +376,7 @@ function LearnCard({ item, settings, onNext }) {
           <div>“{item.ex}” <button onClick={play} className="ml-1 text-slate-400 hover:text-indigo-600">🔈</button></div>
           <SentenceVi en={item.ex} vi={item.exVi} ctx={exCtx(item)} className="mt-1" />
         </div>
+        {(item.sym || item.level === 5 || readNotesFor(item.en)) && <ReadNotes item={item} />}
         <ChunkCluster en={item.en} vi={item.vi} compact />
       </div>
       <div className="card flex flex-col items-center gap-3">
@@ -395,7 +398,8 @@ function SayCard({ item, settings, aidedByDefault, onDone }) {
   const evaluate = useCallback((t) => {
     if (ans) return setAns((a) => ({ ...a, retry: t, retryOk: chunkUsed(item.en, t) }))
     const symOk = item.sym && t.replace(/\s+/g, '').toLowerCase().includes(item.sym.replace(/\s+/g, '').toLowerCase())
-    const ok = chunkUsed(item.en, t) || !!symOk
+    const altOk = altReadings(item.en, getState().readNotes).some((a) => chunkUsed(a, t))
+    const ok = chunkUsed(item.en, t) || !!symOk || altOk
     recordSpoken(item.en, { correct: ok, aided: aidedByDefault || hint })
     update((s) => { const v = s.vocab[vocabId(item.en)]; if (v && !v.learnedAt) v.learnedAt = today() })
     setAns({ t, ok })
@@ -426,6 +430,7 @@ function SayCard({ item, settings, aidedByDefault, onDone }) {
           {ans.retry && <div className="text-sm"><span className="text-slate-500">Lần nói lại:</span> “{ans.retry}” {ans.retryOk ? '✅' : ''}</div>}
           <div className="text-lg">{item.sym && <span className="font-mono mr-2">{item.sym} =</span>}<b className="text-indigo-700">{item.en}</b> – “{item.ex}” <button onClick={play}>🔈</button></div>
           <SentenceVi en={item.ex} vi={item.exVi} ctx={exCtx(item)} />
+          {(item.sym || item.level === 5 || readNotesFor(item.en)) && <ReadNotes item={item} open={!ans.ok} />}
           <SentenceReview key={ans.t} transcript={ans.t} chunks={[item.en]} model={item.ex} situationVi={`Nói một câu dùng “${item.en}” (${item.vi})`} />
           <div className="flex gap-2">
             <button className="btn-ghost" onClick={play}>🔊 Nghe <span className="kbd">Ctrl</span></button>

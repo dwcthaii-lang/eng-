@@ -47,6 +47,7 @@ const initial = {
   customReadings: [], // bài đọc AI tạo thêm
   translations: {}, // đoạn dịch: id -> { attempts, last }
   enrich: {}, // vocabId -> dữ liệu mở rộng do AI tạo
+  readNotes: {}, // cụm -> cách đọc khác / sai & vì sao (AI giải thích)
   lastNotified: '',
   courseExtra: {}, // unitId -> [{en, vi, ex}] do AI thêm
   grammarVerbs: {}, // động từ bất quy tắc: v1 -> { box, due, ok, n }

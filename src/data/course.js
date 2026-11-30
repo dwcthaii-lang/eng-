@@ -17,7 +17,7 @@ function parse(unit) {
     .split('\n')
     .map((l) => l.split('|').map((x) => x.trim()))
     .filter((p) => p.length >= 3 && p[0])
-    .map(([en, vi, ex, sym]) => ({ en, vi, ex, ...(sym ? { sym } : {}) }))
+    .map(([en, vi, ex, sym]) => ({ en, vi, ex, level: unit.level, ...(sym ? { sym } : {}) }))
   return { ...unit, items }
 }
 
@@ -26,11 +26,11 @@ export const baseUnits = [...course1, ...course2, ...course3].map(parse)
 // Gồm cả từ AI thêm vào từng chủ đề (lưu trong trình duyệt)
 export function getUnits(state = getState()) {
   const extra = state.courseExtra || {}
-  return [...baseUnits, ...(state.customUnits || [])].map((u) => ({ ...u, items: [...u.items, ...(extra[u.id] || [])] }))
+  return [...baseUnits, ...(state.customUnits || [])].map((u) => ({ ...u, items: [...u.items, ...(extra[u.id] || [])].map((i) => (i.level ? i : { ...i, level: u.level })) }))
 }
 
 export function useUnits() {
   const extra = useStore((s) => s.courseExtra)
   const custom = useStore((s) => s.customUnits)
-  return [...baseUnits, ...(custom || [])].map((u) => ({ ...u, items: [...u.items, ...((extra || {})[u.id] || [])] }))
+  return [...baseUnits, ...(custom || [])].map((u) => ({ ...u, items: [...u.items, ...((extra || {})[u.id] || [])].map((i) => (i.level ? i : { ...i, level: u.level })) }))
 }
