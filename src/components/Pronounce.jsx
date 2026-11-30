@@ -3,13 +3,14 @@
 // 2) Bôi chọn một từ/cụm từ trên trang → cửa sổ nhỏ: phiên âm, nghĩa tiếng Việt, loại từ, ví dụ, loa
 // Từ lưu lại → vào kho từ (nguồn 'pron') → có lịch ôn lặp lại ngắt quãng như mọi từ khác.
 import { useEffect, useRef, useState } from 'react'
-import { lookupWord, lookupWordAI, pronounce, posVi, cleanWord, translateText } from '../lib/dict'
-import { aiEnabled, explainPhrase } from '../lib/ai'
+import { lookupWord, lookupWordAI, pronounce, posVi, cleanWord, translateText, lookupViEn } from '../lib/dict'
+import { aiEnabled, explainPhrase, lookupPhrase } from '../lib/ai'
 import { useStore, update } from '../lib/store'
 import { today, addDays } from '../lib/date'
 import { seedVocab, recordSpoken, vocabId, isDue } from '../lib/srs'
 import { useSpeechRecognition, stopSpeaking } from '../lib/speech'
 import { WordVi } from './SentenceVi'
+import { Elapsed } from './Elapsed'
 import { useHotkeys } from '../lib/hotkeys'
 import { normalize } from '../lib/text'
 
@@ -306,6 +307,69 @@ export function SelectionLookup() {
   )
 }
 
+// ───── Dịch ngược Việt → Anh (gõ tiếng Việt vào ô phát âm) ─────
+function EnLine({ en, vi, note, big = false }) {
+  const saved = useStore((s) => s.vocab[vocabId(en)])
+  return (
+    <div className={`rounded-lg ${big ? 'bg-white p-2' : 'bg-slate-50 px-2 py-1'}`}>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className={big ? 'text-base font-bold text-indigo-700' : 'font-semibold text-indigo-700'}>{en}</span>
+        {!vi && <WordVi en={en} />}
+        <span className="ml-auto flex items-center gap-1.5 text-sm">
+          <button title="Giọng Mỹ" onClick={() => pronounce(en, 'US')}>🇺🇸🔈</button>
+          <button title="Giọng Anh" onClick={() => pronounce(en, 'UK')}>🇬🇧🔈</button>
+          <button title="Chậm" onClick={() => pronounce(en, 'US', { slow: true })}>🐢</button>
+          <button className="text-xs text-indigo-600 hover:underline disabled:text-emerald-600" disabled={!!saved} onClick={() => savePron(en, vi || '')}>{saved ? '✓ đã lưu' : '⭐ Lưu'}</button>
+        </span>
+      </div>
+      {note && <div className="text-xs text-slate-500">💡 {note}</div>}
+    </div>
+  )
+}
+
+export function ViEnCard({ text, aiTick = 0 }) {
+  const [quick, setQuick] = useState(null)
+  const [ai, setAi] = useState(null)
+  const q = text.trim()
+  useEffect(() => {
+    let alive = true
+    setQuick(null); setAi(null)
+    const t = setTimeout(() => lookupViEn(q).then((r) => alive && setQuick(r || { none: true })), 450)
+    return () => { alive = false; clearTimeout(t) }
+  }, [q])
+  const askAi = () => {
+    setAi({ loading: true })
+    lookupPhrase({ phrase: q, context: '' }).then((r) => setAi(r || null), (e) => setAi({ error: String(e.message || e) }))
+  }
+  useEffect(() => { if (aiTick && aiEnabled()) askAi() }, [aiTick])
+  return (
+    <div className="space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3 text-sm">
+      <div className="text-xs font-semibold text-slate-500">🇻🇳 → 🇺🇸 Dịch sang tiếng Anh</div>
+      {!quick && <div className="text-xs text-slate-400">⏳ Đang dịch…</div>}
+      {quick?.none && <div className="text-xs text-slate-500">Chưa dịch nhanh được (kiểm tra mạng){aiEnabled() ? ' – thử nút AI bên dưới.' : '.'}</div>}
+      {quick?.main && <EnLine en={quick.main} vi={q} big />}
+      {quick?.alts?.length > 0 && (
+        <div className="space-y-1">
+          <div className="text-xs text-slate-500">Cách nói khác</div>
+          {quick.alts.map((a) => <EnLine key={a.en} en={a.en} note={a.pos ? `(${a.pos})` : ''} />)}
+        </div>
+      )}
+      {aiEnabled() && !ai && <button className="btn-ghost !py-1 text-xs" onClick={askAi}>✨ AI: cách nói tự nhiên & khi nào dùng <span className="kbd">Enter</span></button>}
+      {ai?.loading && <div className="text-xs text-indigo-500 animate-pulse">🤖 AI đang chọn cách nói tự nhiên…<Elapsed /></div>}
+      {ai?.error && <div className="text-xs text-rose-600">AI lỗi: {ai.error}</div>}
+      {ai?.options?.length > 0 && (
+        <div className="space-y-1">
+          <div className="text-xs font-semibold text-indigo-600">✨ AI gợi ý (tốt nhất trước)</div>
+          {ai.options.filter((o) => o?.en).map((o) => <EnLine key={o.en} en={o.en} note={o.note_vi} />)}
+          {ai.example && (
+            <div className="text-slate-600"><button onClick={() => pronounce(ai.example, 'US')} className="mr-1 text-slate-400 hover:text-indigo-600">🔈</button><i>“{ai.example}”</i>{ai.example_vi && <div className="text-xs text-slate-500">🇻🇳 {ai.example_vi}</div>}</div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ───── Thanh phát âm nổi ─────
 export function PronounceBar() {
   const [open, setOpen] = useState(false)
@@ -316,9 +380,14 @@ export function PronounceBar() {
   const due = list.filter((v) => isDue(v)).length
   useHotkeys({ p: () => setOpen((x) => !x) })
 
-  const words = text.split(/[\n,;]+/).map(cleanWord).filter(Boolean)
+  const isVi = VI_CHARS.test(text)
+  const [aiTick, setAiTick] = useState(0)
+  const words = isVi ? [] : text.split(/[\n,;]+/).map(cleanWord).filter(Boolean)
   const single = words.length === 1 && isWordish(words[0])
-  const play = (acc, slow) => pronounce(text.replace(/\n+/g, '. '), acc, { slow })
+  const [enMain, setEnMain] = useState('')
+  useEffect(() => { setEnMain(''); if (!isVi) return; let a = true; const t = setTimeout(() => lookupViEn(text.trim()).then((r) => a && r?.main && setEnMain(r.main)), 450); return () => { a = false; clearTimeout(t) } }, [text, isVi])
+  // gõ tiếng Việt → các nút nghe đọc BẢN TIẾNG ANH
+  const play = (acc, slow) => { const t = isVi ? enMain : text.replace(/\n+/g, '. '); if (t) pronounce(t, acc, { slow }) }
   const saveAll = () => words.filter(isWordish).forEach((w) => savePron(w))
 
   return (
@@ -342,9 +411,9 @@ export function PronounceBar() {
             className="input min-h-[3.5rem]"
             rows={2}
             value={text}
-            onChange={(e) => { setText(e.target.value); setLook('') }}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); play('US') } }}
-            placeholder="Dán từ hoặc câu bạn chưa biết đọc… (Enter để nghe)"
+            onChange={(e) => { setText(e.target.value); setLook(''); setAiTick(0) }}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (isVi) setAiTick((n) => n + 1); else play('US') } }}
+            placeholder="Dán từ/câu tiếng Anh để nghe & tra… hoặc gõ tiếng Việt để dịch sang tiếng Anh"
           />
           {text.trim() && (
             <div className="space-y-2">
@@ -362,6 +431,7 @@ export function PronounceBar() {
               )}
             </div>
           )}
+          {isVi && text.trim() && <ViEnCard key={text.trim()} text={text} aiTick={aiTick} />}
           {look && <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3">{isWordish(cleanWord(look)) ? <LookupCard key={look} word={look} /> : <PhraseCard key={look} text={look} />}</div>}
 
           <div className="border-t border-slate-100 pt-2">
