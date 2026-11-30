@@ -49,7 +49,7 @@ export function courseDueItems(state = getState(), { all = false } = {}) {
 }
 
 function levelUnlocked(level, units, vocab, manual) {
-  if (level <= 1 || level <= manual) return true
+  if (level <= 1 || level === 5 || level <= manual) return true // Chuyên ngành: luôn mở
   const prev = units.filter((u) => u.level === level - 1)
   const tot = prev.reduce((a, u) => a + u.items.length, 0)
   const spoken = prev.reduce((a, u) => a + unitStats(u, vocab).spoken, 0)
@@ -101,7 +101,7 @@ function Overview({ units }) {
         </div>
       </div>
 
-      {[1, 2, 3, 4].map((lv) => {
+      {[5, 1, 2, 3, 4].map((lv) => {
         const L = LEVELS[lv]
         const list = units.filter((u) => u.level === lv)
         const open = levelUnlocked(lv, units, vocab, settings.courseUnlocked)
@@ -168,7 +168,7 @@ function NewUnit({ level, units }) {
     setSt({ busy: true })
     try {
       const r = await generateUnit({ level, levelName: `${LEVELS[level].cefr} / ${LEVELS[level].band}`, topicVi: topic, avoid: units.map((u) => `${u.titleVi} (${u.title})`) })
-      const items = (r.items || []).filter((i) => i.en && i.vi && i.ex).map((i) => ({ en: String(i.en), vi: String(i.vi), ex: String(i.ex) }))
+      const items = (r.items || []).filter((i) => i.en && i.vi && i.ex).map((i) => ({ en: String(i.en), vi: String(i.vi), ex: String(i.ex), ...(i.sym ? { sym: String(i.sym) } : {}) }))
       if (items.length < 5) throw new Error('AI trả về quá ít từ, thử lại nhé.')
       const unit = { id: `cu-${Date.now().toString(36)}`, level, custom: true, emoji: String(r.emoji || '✨').slice(0, 4), title: String(r.title || 'New topic'), titleVi: String(r.titleVi || topic || 'Chủ đề mới'), items }
       update((s) => { (s.customUnits ||= []).push(unit) })
@@ -203,7 +203,7 @@ function UnitPlayer({ unit }) {
     try {
       const r = await generateUnitItems({ title: `${unit.title} (${unit.titleVi})`, levelName: `${LEVELS[unit.level].cefr} / ${LEVELS[unit.level].band}`, existing: unit.items.map((i) => i.en) })
       const have = new Set(unit.items.map((i) => i.en.toLowerCase()))
-      const items = (r.items || []).filter((i) => i.en && i.vi && i.ex && !have.has(i.en.toLowerCase())).map((i) => ({ en: String(i.en), vi: String(i.vi), ex: String(i.ex) }))
+      const items = (r.items || []).filter((i) => i.en && i.vi && i.ex && !have.has(i.en.toLowerCase())).map((i) => ({ en: String(i.en), vi: String(i.vi), ex: String(i.ex), ...(i.sym ? { sym: String(i.sym) } : {}) }))
       update((s) => { s.courseExtra[unit.id] = [...(s.courseExtra[unit.id] || []), ...items] })
       setAdding(`✅ Đã thêm ${items.length} từ mới.`)
     } catch (e) {
@@ -237,7 +237,7 @@ function UnitPlayer({ unit }) {
               const has = v?.sources.includes(src(unit.id))
               return (
                 <tr key={it.en} className="border-t border-slate-100 first:border-0">
-                  <td className="p-3 font-medium"><button onClick={() => speak(it.en)} className="mr-1 text-slate-400 hover:text-indigo-600">🔈</button>{has ? it.en : <span className="text-slate-300">{it.en.replace(/[a-zA-Z]/g, '•')}</span>}</td>
+                  <td className="p-3 font-medium"><button onClick={() => speak(it.en)} className="mr-1 text-slate-400 hover:text-indigo-600">🔈</button>{has ? <>{it.sym && <span className="font-mono mr-1">{it.sym} ·</span>}{it.en}</> : <span className="text-slate-300">{it.en.replace(/[a-zA-Z]/g, '•')}</span>}</td>
                   <td className="p-3 text-slate-600">{it.vi}</td>
                   <td className="p-3">{has ? <StageChip stage={v.stage} /> : <span className="chip bg-slate-100 text-slate-500">Chưa học</span>}</td>
                 </tr>
@@ -366,7 +366,8 @@ function LearnCard({ item, settings, onNext }) {
     <div className="space-y-4">
       <div className="card space-y-3">
         <div className="flex flex-wrap items-baseline gap-3">
-          <div className="text-3xl font-bold text-indigo-700">{item.en}</div>
+          {item.sym && <div className="text-4xl font-bold font-mono">{item.sym}</div>}
+          <div className={item.sym ? 'text-2xl font-semibold text-indigo-700' : 'text-3xl font-bold text-indigo-700'}>{item.sym && <span className="mr-1 text-sm font-normal text-slate-500">🗣️ đọc là</span>}{item.en}</div>
           <div className="text-lg text-slate-600">{item.vi}</div>
         </div>
         <div className="rounded-xl bg-slate-50 p-3 text-lg">
@@ -393,7 +394,8 @@ function SayCard({ item, settings, aidedByDefault, onDone }) {
   const masked = useMemo(() => cloze(item.ex, item.en), [item])
   const evaluate = useCallback((t) => {
     if (ans) return setAns((a) => ({ ...a, retry: t, retryOk: chunkUsed(item.en, t) }))
-    const ok = chunkUsed(item.en, t)
+    const symOk = item.sym && t.replace(/\s+/g, '').toLowerCase().includes(item.sym.replace(/\s+/g, '').toLowerCase())
+    const ok = chunkUsed(item.en, t) || !!symOk
     recordSpoken(item.en, { correct: ok, aided: aidedByDefault || hint })
     update((s) => { const v = s.vocab[vocabId(item.en)]; if (v && !v.learnedAt) v.learnedAt = today() })
     setAns({ t, ok })
@@ -408,6 +410,7 @@ function SayCard({ item, settings, aidedByDefault, onDone }) {
       <div className="card space-y-3">
         <div className="text-sm text-slate-500">Nói <b>cả câu</b>, điền đúng cụm có nghĩa:</div>
         <div className="text-2xl font-semibold">“{item.vi}”</div>
+        {item.sym && <div className="text-sm">✍️ Ký hiệu: <b className="font-mono text-lg">{item.sym}</b> – hãy <b>đọc thành lời</b> trong câu</div>}
         <div className="rounded-xl bg-slate-50 p-3 text-lg font-mono tracking-wide">{masked}</div>
         {hint ? <div className="text-sm">💡 Gợi ý: <b>{item.en.split(' ').map((w) => w[0] + '…').join(' ')}</b></div> : !ans && <button className="btn-ghost !py-1" onClick={() => setHint(true)}>💡 Gợi ý chữ cái đầu <span className="kbd">H</span></button>}
       </div>
@@ -421,7 +424,7 @@ function SayCard({ item, settings, aidedByDefault, onDone }) {
           <div className="text-lg font-semibold">{ans.ok ? '✅ Chính xác!' : '❌ Chưa đúng cụm từ'}</div>
           <div className="text-sm"><span className="text-slate-500">Bạn nói:</span> “{ans.t}”</div>
           {ans.retry && <div className="text-sm"><span className="text-slate-500">Lần nói lại:</span> “{ans.retry}” {ans.retryOk ? '✅' : ''}</div>}
-          <div className="text-lg"><b className="text-indigo-700">{item.en}</b> – “{item.ex}” <button onClick={play}>🔈</button></div>
+          <div className="text-lg">{item.sym && <span className="font-mono mr-2">{item.sym} =</span>}<b className="text-indigo-700">{item.en}</b> – “{item.ex}” <button onClick={play}>🔈</button></div>
           <SentenceVi en={item.ex} vi={item.exVi} ctx={exCtx(item)} />
           <SentenceReview key={ans.t} transcript={ans.t} chunks={[item.en]} model={item.ex} situationVi={`Nói một câu dùng “${item.en}” (${item.vi})`} />
           <div className="flex gap-2">

@@ -626,6 +626,14 @@ Return JSON: {"title": "English title", "titleVi": "tiêu đề tiếng Việt",
 
 // Sinh chủ đề từ vựng mới (Lộ trình từ vựng)
 export function generateUnit({ level, levelName, topicVi, avoid = [] }) {
+  if (level === 5) return askJson(
+    `You are a technical English coach for a Vietnamese master's student in semiconductor physics, optics and materials science who must SPEAK about research (group meetings, conferences, lab work). Return JSON only.`,
+    `Create ONE new technical vocabulary topic. Topic idea (Vietnamese, may be empty → choose a useful sub-field: e.g. solar cells, LEDs, quantum mechanics basics, thin-film characterization (XPS, Raman, TEM), vacuum technology, cleanroom safety, statistics in research, reading graphs, presenting results, chemistry of etching, power devices, memory devices, 2D materials, photonics…): "${topicVi || ''}"
+Existing topics (must be DIFFERENT): ${avoid.join('; ')}
+Rules: real terms researchers actually use; Vietnamese meaning should include the common Vietnamese technical term and, for hard words, an IPA hint; for numbers/units/symbols/equations put the SPOKEN reading in "en" (e.g. "ten to the minus six torr") and the written notation in "sym" (e.g. "10⁻⁶ Torr"); each "ex" is a natural sentence a researcher would SAY that contains "en" exactly.
+Return JSON: {"emoji": "one emoji", "title": "English topic title", "titleVi": "tên chủ đề tiếng Việt", "items": [15 x {"en": "...", "vi": "...", "ex": "...", "sym": "written notation or empty"}]}`,
+    { maxMs: 90000, temperature: 0.7 }
+  )
   return askJson(
     `You are an English vocabulary curriculum designer focusing on natural spoken English. ${LEARNER} Return JSON only.`,
     `Create ONE new vocabulary topic for level ${levelName}. Topic idea (Vietnamese, may be empty → choose a useful everyday/academic/career topic): "${topicVi || ''}"
@@ -671,8 +679,8 @@ export function generateUnitItems({ title, levelName, existing, count = 15 }) {
     `You are an English vocabulary curriculum designer focusing on natural spoken British/American English. ${LEARNER} Return JSON only.`,
     `Topic: "${title}" — level: ${levelName}.
 Already learned (do NOT repeat): ${existing.join('; ')}
-Give ${count} NEW high-frequency words, collocations, phrasal verbs or short everyday sentences that native speakers really use for this topic at this level.
-Return JSON: {"items": [{"en": "word/chunk", "vi": "nghĩa tiếng Việt ngắn gọn", "ex": "one natural spoken example sentence that CONTAINS the exact chunk"}]}`
+${/ESP|Học thuật/.test(levelName) ? 'Give ${count} NEW technical terms that researchers in this field really use (semiconductor physics / optics / materials / lab work). For numbers, units, symbols or equations: "en" = how it is SPOKEN aloud, "sym" = written notation. Vietnamese meaning = the usual Vietnamese technical term (+ IPA for hard words).'.replace('${count}', count) : `Give ${count} NEW high-frequency words, collocations, phrasal verbs or short everyday sentences that native speakers really use for this topic at this level.`}
+Return JSON: {"items": [{"en": "word/chunk", "vi": "nghĩa tiếng Việt ngắn gọn", "ex": "one natural spoken example sentence that CONTAINS the exact chunk", "sym": "written notation, or empty"}]}`
   ,
     { maxMs: 90000 }
   )
