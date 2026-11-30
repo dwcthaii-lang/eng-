@@ -564,7 +564,8 @@ export function enrichChunk({ en, vi }) {
   return askJson(
     `You are an English vocabulary coach focusing on natural spoken English. ${LEARNER} Return JSON only.`,
     `Chunk: "${en}" (Vietnamese: ${vi || '?'})
-Return JSON: {"syn": ["1-3 synonyms or near-synonym chunks"], "ant": ["0-2 opposites, empty if none"], "rel": ["2-3 related collocations/word family"], "ex": ["2 short natural sentences a student would SAY in daily life or in a lab, using the chunk"]}`
+Return JSON: {"syn": ["1-3 synonyms or near-synonym chunks"], "ant": ["0-2 opposites, empty if none"], "rel": ["2-3 related collocations/word family"], "ex": ["2 short natural sentences a student would SAY in daily life or in a lab, using the chunk"],
+ "vi": {"<each syn/ant/rel item exactly as written>": "nghĩa tiếng Việt ngắn, đúng ngữ cảnh"}, "ex_vi": ["bản dịch tiếng Việt tự nhiên của từng câu ex, cùng thứ tự"]}`
   )
 }
 

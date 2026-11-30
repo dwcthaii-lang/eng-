@@ -1,4 +1,5 @@
 // Dịch đoạn văn Việt -> Anh: gợi ý từ khi bí, sửa ngữ pháp (LanguageTool) + từ vựng (AI), có lịch ôn
+import { WordVi } from '../components/SentenceVi'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getTranslations, useTranslations } from '../data/translations'
 import { EndlessCard } from '../components/Endless'
@@ -161,7 +162,7 @@ function TranslateTask({ item }) {
         {quick?.main && (
           <div className="text-sm space-y-1">
             <div><span className="text-slate-500">Dịch nhanh:</span> <b>{quick.main}</b> <button onClick={() => speak(quick.main)}>🔈</button> <span className="text-xs text-slate-400">(máy dịch – nên kiểm tra lại)</span></div>
-            {quick.alts?.length > 0 && <div className="flex flex-wrap gap-1.5">{quick.alts.map((a) => <span key={a.en} className="chip bg-slate-100 text-slate-700">{a.en}{a.pos && <span className="ml-1 text-slate-400">({a.pos})</span>}</span>)}</div>}
+            {quick.alts?.length > 0 && <div className="flex flex-wrap gap-1.5">{quick.alts.map((a) => <span key={a.en} className="chip bg-slate-100 text-slate-700">{a.en}{a.pos && <span className="ml-1 text-slate-400">({a.pos})</span>} <WordVi en={a.en} /></span>)}</div>}
           </div>
         )}
         {quick?.none && !offline.length && <div className="text-xs text-slate-400">Không tìm được bản dịch nhanh{aiEnabled() ? ' – bấm “Tra + hỏi AI” (hoặc Enter).' : '.'}</div>}

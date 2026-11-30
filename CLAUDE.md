@@ -15,5 +15,6 @@ Khi thêm một loại bài học mới:
 - Giao diện và nội dung giải thích bằng tiếng Việt; nội dung học bằng tiếng Anh tự nhiên.
 - 80% trọng tâm là Nghe & Nói phản xạ: ưu tiên bài tập bắt người học NÓI (giữ Space / nút mic).
 - **Mọi chỗ có nói (mic) đều phải có ô GÕ thay thế** — không phải lúc nào cũng nói được. `LiveTranscript` đã tự kèm ô gõ (gọi cùng hàm chấm `onFinal` của `useMic`); chỉ đặt `type={false}` khi màn hình đã có ô gõ riêng.
+- **Mọi từ/cụm/câu tiếng Anh hiển thị (đồng nghĩa, liên quan, ví dụ, gợi ý…) phải kèm nghĩa tiếng Việt ngay bên cạnh**: dùng `WordVi` (từ/cụm) hoặc `SentenceVi` (câu) trong `src/components/SentenceVi.jsx`; khi AI tạo nội dung, yêu cầu trả kèm nghĩa Việt.
 - Giữ nguyên các phần đã có khi thêm tính năng mới.
 - Responsive (thanh điều hướng dưới trên điện thoại), có phím tắt.
