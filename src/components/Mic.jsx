@@ -7,6 +7,10 @@ import { stopSpeaking } from '../lib/speech'
 // Hook dùng micro: giữ Space hoặc giữ nút để nói; thả ra -> onFinal(text)
 export function useMic({ onFinal, enabled = true, onStart } = {}) {
   const rec = useSpeechRecognition()
+  const finalRef = useRef(onFinal)
+  finalRef.current = onFinal
+  // gõ thay cho nói: đi cùng đường chấm điểm với giọng nói
+  const submit = useCallback((t) => { if (t && t.trim()) finalRef.current?.(t.trim()) }, [])
   const begin = useCallback(() => {
     if (!enabled) return
     stopSpeaking()
@@ -19,7 +23,7 @@ export function useMic({ onFinal, enabled = true, onStart } = {}) {
     if (text && text.trim()) onFinal?.(text.trim())
   }, [rec, onFinal, enabled])
   useHoldToTalk({ onStart: begin, onStop: end, enabled })
-  return { ...rec, begin, end, enabled }
+  return { ...rec, begin, end, enabled, submit }
 }
 
 export function MicButton({ mic, label = 'Giữ để nói', size = 'lg' }) {
@@ -53,9 +57,10 @@ export function MicButton({ mic, label = 'Giữ để nói', size = 'lg' }) {
   )
 }
 
-export function LiveTranscript({ mic, placeholder = 'Câu bạn nói sẽ hiện ở đây…' }) {
+// Luôn kèm ô gõ (không phải lúc nào cũng nói được). type={false} chỉ dùng khi màn hình đã có ô gõ riêng.
+export function LiveTranscript({ mic, placeholder = 'Câu bạn nói sẽ hiện ở đây…', type = true, typePlaceholder }) {
   const text = [mic.transcript, mic.interim].filter(Boolean).join(' ')
-  return (
+  const box = (
     <div className={`min-h-[3rem] rounded-xl border px-4 py-3 text-base ${mic.listening ? 'border-rose-300 bg-rose-50' : 'border-slate-200 bg-slate-50'}`}>
       {text ? (
         <span>
@@ -64,6 +69,13 @@ export function LiveTranscript({ mic, placeholder = 'Câu bạn nói sẽ hiện
       ) : (
         <span className="text-slate-400">{placeholder}</span>
       )}
+    </div>
+  )
+  if (!type || !mic.submit) return box
+  return (
+    <div className="space-y-2">
+      {box}
+      <TypeFallback onSubmit={mic.submit} placeholder={typePlaceholder || '⌨️ Không nói được? Gõ vào đây rồi Enter…'} />
     </div>
   )
 }

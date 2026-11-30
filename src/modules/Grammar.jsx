@@ -361,7 +361,7 @@ function FixCard({ step, onDone }) {
       {!shown && (
         <>
           <MicButton mic={mic} label="Giữ để nói câu đúng" />
-          <LiveTranscript mic={mic} />
+          <LiveTranscript mic={mic} type={false} />
           <TypeFallback onSubmit={setSaid} placeholder="Hoặc gõ câu đúng rồi Enter…" />
           <button className="text-sm text-slate-500 underline" onClick={() => setGaveUp(true)}>Mình chưa biết – xem đáp án</button>
         </>
@@ -410,7 +410,7 @@ function SpeakCard({ step, onDone }) {
           : <button className="text-indigo-600 underline" onClick={() => setHint(true)}>💡 Gợi ý từ khoá (H)</button>}
       </div>
       <MicButton mic={mic} label={said == null ? 'Giữ để nói' : 'Giữ để nói lại'} />
-      <LiveTranscript mic={mic} />
+      <LiveTranscript mic={mic} type={said != null} />
       {said == null && <TypeFallback onSubmit={(t) => { setSaid(t); setTries((n) => n + 1); if (first == null) setFirst(step.must.every((m) => chunkUsed(m, t))) }} />}
       {said != null && (
         <div className={`rounded-xl p-3 text-sm ${ok ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'}`}>
@@ -637,7 +637,7 @@ function VerbCard({ v, onDone }) {
       {!shown && (
         <>
           <MicButton mic={mic} label="Giữ để nói V2, V3" />
-          <LiveTranscript mic={mic} placeholder="Ví dụ: went, gone" />
+          <LiveTranscript mic={mic} placeholder="Ví dụ: went, gone" type={false} />
           <TypeFallback onSubmit={(t) => { setSaid(t); play() }} placeholder="Hoặc gõ: went gone" />
           <button className="text-sm text-slate-500 underline" onClick={() => { setReveal(true); play() }}>Chưa nhớ – xem đáp án</button>
         </>

@@ -14,5 +14,6 @@ Khi thêm một loại bài học mới:
 ## Quy ước khác
 - Giao diện và nội dung giải thích bằng tiếng Việt; nội dung học bằng tiếng Anh tự nhiên.
 - 80% trọng tâm là Nghe & Nói phản xạ: ưu tiên bài tập bắt người học NÓI (giữ Space / nút mic).
+- **Mọi chỗ có nói (mic) đều phải có ô GÕ thay thế** — không phải lúc nào cũng nói được. `LiveTranscript` đã tự kèm ô gõ (gọi cùng hàm chấm `onFinal` của `useMic`); chỉ đặt `type={false}` khi màn hình đã có ô gõ riêng.
 - Giữ nguyên các phần đã có khi thêm tính năng mới.
 - Responsive (thanh điều hướng dưới trên điện thoại), có phím tắt.
