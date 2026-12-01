@@ -21,7 +21,7 @@ import { SentenceReview } from '../components/SentenceReview'
 import { translateText, translateNatural } from '../lib/dict'
 const exCtx = (i) => `Independent everyday spoken example sentences for learning vocabulary (topic: ${i.unitId}). Translate each sentence on its own; casual friendly tone.`
 import { Elapsed } from '../components/Elapsed'
-import { PageHeader, Progress, Shortcuts, SessionTimer, StageChip } from '../components/ui'
+import { PageHeader, Progress, Shortcuts, SessionTimer, StageChip, KeyActions } from '../components/ui'
 
 const src = (unitId) => `course:${unitId}`
 const BATCH = 5
@@ -310,10 +310,10 @@ function Practice({ title, unit, items, learnFirst = false, reviewMode = false, 
             </div>
           ))}
           <p className="pt-2 text-xs text-slate-500">Các từ đã được xếp lịch ôn: sai → ôn lại ngày mai; đúng không gợi ý → giãn dần 1 → 2 → 4 → 7 ngày, đủ 3 ngày khác nhau thì “Thành thạo”.</p>
-          <div className="flex flex-wrap gap-2 pt-2">
+          <KeyActions className="flex flex-wrap gap-2 pt-2">
             {onExit ? <button className="btn-primary" onClick={onExit}>Tiếp tục chủ đề</button> : <a className="btn-primary" href="#/course">Về lộ trình</a>}
             <a className="btn-ghost" href="#/review">📅 Ôn tập hôm nay</a>
-          </div>
+          </KeyActions>
         </div>
       </div>
     )

@@ -104,3 +104,6 @@ html.dark { color-scheme: dark; }
 .dark .border-sky-100 { border-color: rgba(14,165,233,.25); }
 .dark .border-sky-200 { border-color: rgba(14,165,233,.35); }
 .dark .border-sky-300 { border-color: rgba(14,165,233,.5); }
+
+/* nút đang được chọn bằng bàn phím (← → rồi Enter) */
+[data-keynav] a:focus, [data-keynav] button:focus { outline: 3px solid #818cf8; outline-offset: 2px; }

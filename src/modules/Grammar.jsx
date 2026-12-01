@@ -13,7 +13,7 @@ import { speak } from '../lib/speech'
 import { useHotkeys } from '../lib/hotkeys'
 import { today, addDays } from '../lib/date'
 import { useMic, MicButton, LiveTranscript, TypeFallback } from '../components/Mic'
-import { PageHeader, Progress, Shortcuts, SessionTimer } from '../components/ui'
+import { PageHeader, Progress, Shortcuts, SessionTimer, KeyActions } from '../components/ui'
 import { SentenceReview } from '../components/SentenceReview'
 import { SentenceVi } from '../components/SentenceVi'
 
@@ -267,11 +267,11 @@ function Drill({ lesson, review = false, onExit }) {
             </>
           ) : <div className="text-emerald-700">Hoàn hảo! Lần ôn tới sẽ được giãn ra xa hơn.</div>}
           <p className="text-xs text-slate-500">Sai nhiều → bài quay lại ngày mai. Làm tốt → 3 ngày, rồi 1 tuần, 2 tuần, 1 tháng…</p>
-          <div className="flex flex-wrap gap-2">
+          <KeyActions className="flex flex-wrap gap-2">
             {onExit ? <button className="btn-primary" onClick={onExit}>📖 Xem lại ghi chú</button> : <a className="btn-primary" href={`#/grammar/${lesson.id}`}>📖 Xem lại ghi chú</a>}
             <a className="btn-ghost" href="#/grammar">Về Ngữ pháp</a>
             <a className="btn-ghost" href="#/review">📅 Ôn tập hôm nay</a>
-          </div>
+          </KeyActions>
         </div>
       </div>
     )
@@ -567,10 +567,10 @@ function VerbDrill() {
               <span><b>{v.v1} – {v.v2} – {v.v3}</b> <span className="text-slate-500">({v.vi})</span></span><span>{ok ? '✅' : '❌'}</span>
             </div>
           ))}
-          <div className="flex flex-wrap gap-2 pt-3">
+          <KeyActions className="flex flex-wrap gap-2 pt-3">
             <button className="btn-primary" onClick={() => setSession(null)}>Xong</button>
             <a className="btn-ghost" href="#/review">📅 Ôn tập hôm nay</a>
-          </div>
+          </KeyActions>
         </div>
       </div>
     )

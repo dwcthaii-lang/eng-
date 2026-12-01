@@ -87,7 +87,9 @@ export function TypeFallback({ onSubmit, onStartTyping, placeholder = 'Hoặc g�
   const ref = useRef(null)
   useEffect(() => {
     const fine = !window.matchMedia || window.matchMedia('(pointer: fine)').matches
-    if (!fine || !getState().settings.autoFocusType) return
+    // vừa gõ xong ở ô trước (gõ sai muốn gõ lại / sang câu mới) → luôn đặt lại con trỏ vào ô
+    const justTyped = Date.now() - (window.__erTypedAt || 0) < 5000
+    if (!justTyped && (!fine || !getState().settings.autoFocusType)) return
     const t = setTimeout(() => {
       const a = document.activeElement
       if (a && a !== document.body && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA')) return
@@ -99,7 +101,8 @@ export function TypeFallback({ onSubmit, onStartTyping, placeholder = 'Hoặc g�
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        if (v.trim()) { onSubmit(v.trim()); setV(''); e.target.querySelector('input')?.blur() }
+        // giữ con trỏ trong ô: gõ sai thì gõ lại ngay; ô trống + Enter = sang câu tiếp, giữ Space = nói
+        if (v.trim()) { window.__erTypedAt = Date.now(); onSubmit(v.trim()); setV(''); ref.current?.focus({ preventScroll: true }) }
       }}
     >
       <input ref={ref} data-talk className="input" value={v} onChange={(e) => { if (!v && e.target.value.trim()) onStartTyping?.(); setV(e.target.value) }} placeholder={placeholder} />

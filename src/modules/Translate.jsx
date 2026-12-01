@@ -183,7 +183,7 @@ function TranslateTask({ item }) {
         {!result ? (
           <button className="btn-primary" disabled={normalize(text).length < 8 || busy} onClick={submit}>{busy ? 'Đang chấm…' : 'Nộp & sửa lỗi'}</button>
         ) : (
-          <button className="btn-ghost" onClick={() => { setResult(null) }}>✏️ Sửa lại bản dịch</button>
+          <button className="btn-ghost" onClick={() => { setResult(null); setTimeout(() => { const t = document.querySelector('textarea[spellcheck]'); t?.focus(); t?.setSelectionRange(t.value.length, t.value.length) }, 30) }}>✏️ Sửa lại bản dịch</button>
         )}
       </div>
 

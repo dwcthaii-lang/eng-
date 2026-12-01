@@ -18,3 +18,4 @@ Khi thêm một loại bài học mới:
 - **Mọi từ/cụm/câu tiếng Anh hiển thị (đồng nghĩa, liên quan, ví dụ, gợi ý…) phải kèm nghĩa tiếng Việt ngay bên cạnh**: dùng `WordVi` (từ/cụm) hoặc `SentenceVi` (câu) trong `src/components/SentenceVi.jsx`; khi AI tạo nội dung, yêu cầu trả kèm nghĩa Việt.
 - Giữ nguyên các phần đã có khi thêm tính năng mới.
 - Responsive (thanh điều hướng dưới trên điện thoại), có phím tắt.
+- **Dùng được hoàn toàn bằng bàn phím**: nhóm nút cuối bài bọc trong `KeyActions` (`src/components/ui.jsx`) — nút chính được chọn sẵn, Enter đi tiếp, ← → chuyển nút; ô gõ giữ con trỏ sau khi nộp (gõ sai gõ lại ngay); Enter ở ô điền → sang ô trống kế tiếp; nút "Làm lại/Sửa lại" đặt con trỏ về ô.
