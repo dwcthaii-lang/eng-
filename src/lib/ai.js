@@ -498,19 +498,29 @@ Speak naturally like a real person (contractions, casual or academic register as
 // Module 3: chấm KỸ từng câu người học nói trong hội thoại
 const SPEAK_RULES = `GRADING RULES (strict, like an IELTS speaking examiner who also teaches):
 - Judge EVERY line on: (1) does it actually answer / react to what the partner just said (relevance, completeness — e.g. if asked "Did you report it?" they must say whether and what they will do), (2) grammar (tense, articles, prepositions, verb patterns, subject-verb agreement, modal + base verb), (3) word choice & collocation, (4) naturalness & register for this situation, (5) fluency-friendly phrasing.
-- Lines marked [typed] were TYPED: spelling and typos count as errors. Lines marked [spoken] came from speech recognition: ignore capitalization/punctuation and obvious single-word recognition slips, but still judge grammar and word choice.
+- This is a SPEAKING exercise, even when a line was typed. NEVER list errors or deduct points for capitalization, punctuation (missing period/comma/question mark), or spacing — those only matter in writing.
+- Lines listed as typed: real misspellings (wrong letters, e.g. "won'r" → "won't") DO count. Spoken lines come from speech recognition: also ignore obvious single-word recognition slips.
+- Judge only: content/relevance, grammar, word choice & collocation, spelling (typed lines), naturalness.
 - "errors": list EVERY real problem (up to 8), most serious first — including unnatural phrasing (e.g. "I will message to dorm office" → "I'll message the dorm office"), missing articles, wrong prepositions, too-short/blunt replies that sound rude or don't answer. Never return an empty list unless the line is fully natural AND appropriate.
 - "fixed" = the learner's OWN sentence with every listed error corrected, keeping their idea and as much of their wording as possible. Must differ from "said" whenever errors exist.
 - "better" = what a fluent native speaker would naturally say at this exact point (may add a short follow-up that keeps the conversation going).
 - score: 10 = native-like and fully appropriate; 7-8 = understandable with minor issues; 5-6 = clear errors or incomplete answer; ≤4 = hard to understand or off-topic. Do not inflate.
 - All explanations in Vietnamese, concrete: name the rule/collocation, why it is wrong or odd to a native speaker, and the correct form.`
 const TURN_SCHEMA = `{"said":"learner line exactly","score":0-10,"verdict_vi":"1-2 câu: câu này đã trả lời đúng ý/ngữ cảnh chưa, vấn đề lớn nhất","errors":[{"wrong":"exact words from the line","fix":"correction","type":"grammar|spelling|word|collocation|usage|unnatural|missing|relevance","why_vi":"giải thích cụ thể"}],"fixed":"...","better":"...","why_vi":"vì sao cách nói 'better' hay hơn, cụm nào đáng học"}`
-const fixTurn = (t) => { if (t && (!t.fixed || sameText(t.fixed, t.said)) && t.errors?.length) t.fixed = applyErrorList(t.said || '', t.errors); return t }
+const fixTurn = (t) => {
+  if (!t) return t
+  t.said = String(t.said || '').replace(/^\s*\[(typed|spoken)\]\s*/i, '')
+  dropCosmetic(t)
+  if (!t.errors.length && sameText(t.fixed, t.said)) t.fixed = ''
+  if ((!t.fixed || sameText(t.fixed, t.said)) && t.errors?.length) t.fixed = applyErrorList(t.said || '', t.errors)
+  return t
+}
 
 export async function roleplayFeedback({ scenario, history, stuckWords }) {
   const convo = history.map((h) => `${h.who === 'ai' ? scenario.aiName : 'Learner'}: ${h.text}`).join('\n')
   const mine = history.filter((h) => h.who === 'me')
-  const lines = mine.map((h) => `[${h.typed ? 'typed' : 'spoken'}] ${h.text}`)
+  const lines = mine.map((h) => h.text)
+  const typedIdx = mine.map((h, i) => (h.typed ? i + 1 : 0)).filter(Boolean)
   const system = `You are a strict but kind English speaking teacher. ${LEARNER.replace(/, so ignore[^.]*\./, '.')} ${SPEAK_RULES} Return JSON only.`
   try {
     const r = await askJson(system,
@@ -519,8 +529,9 @@ Full conversation:
 ${convo}
 Words the learner needed hints for: ${stuckWords.join(', ') || 'none'}
 
-Grade EVERY learner line below, in order (${lines.length} lines → exactly ${lines.length} items in "turns"):
+Grade EVERY learner line below, in order (${lines.length} lines → exactly ${lines.length} items in "turns"; copy each line into "said" exactly):
 ${JSON.stringify(lines)}
+Typed lines (1-based): ${typedIdx.join(', ') || 'none'} — all others were spoken.
 
 Return JSON:
 {"turns":[${TURN_SCHEMA}],
@@ -535,7 +546,7 @@ Return JSON:
   const turns = await Promise.all(mine.map((m) => askJson(system,
     `Roleplay: ${scenario.titleVi} (${scenario.setupEn})
 ${scenario.aiName} said: "${prevOf(m)}"
-Learner replied [${m.typed ? 'typed' : 'spoken'}]: "${m.text}"
+Learner replied (${m.typed ? 'typed' : 'spoken'}): "${m.text}"
 Return JSON: ${TURN_SCHEMA}`, { maxMs: 45000, temperature: 0.2 }).then(fixTurn, () => null)))
   if (!turns.some(Boolean)) throw new Error('AI chưa chấm được – bấm “Chấm lại bằng AI”')
   return { turns: turns.map((t, i) => t || { said: mine[i].text, errors: [] }), reactivate: [], summary_vi: '' }
@@ -561,6 +572,16 @@ function applyErrorList(text, errors = []) {
   return out
 }
 const sameText = (a, b) => String(a || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() === String(b || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+// BÀI NÓI: bỏ các "lỗi" chỉ khác viết hoa / dấu câu (chỉ bài viết mới chấm những thứ này), trả lại điểm bị trừ oan
+export function dropCosmetic(r, key = 'errors', scoreKey = 'score') {
+  const list = Array.isArray(r?.[key]) ? r[key] : []
+  const cosmetic = (e) => (e.wrong != null && e.fix != null && sameText(e.wrong, e.fix)) || /^(capitali[sz]ation|punctuation|format|spacing)/i.test(e.type || '')
+  const keep = list.filter((e) => e && !cosmetic(e))
+  const removed = list.length - keep.length
+  r[key] = keep
+  if (removed && r[scoreKey] != null) r[scoreKey] = keep.length ? Math.min(10, r[scoreKey] + removed) : Math.max(r[scoreKey], 9)
+  return r
+}
 function normalizeGrade(r, text) {
   r.errors = Array.isArray(r.errors) ? r.errors.filter((e) => e && (e.wrong || e.fix)) : []
   r.ideas = Array.isArray(r.ideas) ? r.ideas : []
@@ -785,14 +806,15 @@ NATIVE_VI: <dịch NATIVE sang tiếng Việt>
 AVOID: <1 thói quen/cách nói nên tránh, có lý do>
 TIP: <1 mẹo cụ thể để lần sau nói tốt hơn>
 Rules: judge whether the sentence gets the whole IDEA across (not keyword matching). If you list any ERR line, FIXED must apply ALL those corrections — never just copy the learner's sentence. SCORE first. ERR lines ordered by importance (0-5 lines; write none if the sentence is truly fine). One CHUNK line per target chunk.
-Scoring: 9-10 = grammatical, natural AND fully does the task. Chunks used incorrectly/unnaturally or a fragmented sentence → max 6. Task not achieved → max 5. Ignore punctuation/capitalization (speech recognition).`
+Scoring: 9-10 = grammatical, natural AND fully does the task. Chunks used incorrectly/unnaturally or a fragmented sentence → max 6. Task not achieved → max 5. This is SPEAKING (even if typed): NEVER list or deduct for capitalization or punctuation; real misspellings, grammar, word choice and content do count.`
   const user = `Situation (Vietnamese): ${situationVi}
 Context: ${context}
 Target chunks: ${chunks.join('; ')}
 Reference answer: ${model}
 Learner said: "${transcript}"`
-  return askText(system, user, (t) => onPartial?.(parseReview(t)), { maxMs: 45000 }).then((t) => {
-    const r = parseReview(t)
+  // bài nói: không chấm viết hoa / dấu câu
+  return askText(system, user, (t) => onPartial?.(dropCosmetic(parseReview(t))), { maxMs: 45000 }).then((t) => {
+    const r = dropCosmetic(parseReview(t))
     if ((!r.corrected || sameText(r.corrected, transcript)) && r.errors.length) r.corrected = applyErrorList(transcript, r.errors)
     return r
   })
