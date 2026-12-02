@@ -251,16 +251,20 @@ function Session({ sit, mode, onExit }) {
       const grade = 5 - (stats.late / mine.length) * 2.5 - (stats.hints / mine.length) * 2.5
       scheduleReview('roleplay', sit.id, Math.max(1, grade), `${sit.emoji} ${sit.titleVi}`)
     }
-    if (aiEnabled() && mine.length) {
-      try {
-        setFeedback((f) => ({ ...f, loading: true }))
-        const r = await roleplayFeedback({ scenario: { ...R, titleVi: sit.titleVi }, history: h, stuckWords: stuck })
-        ;(r.reactivate || []).forEach((w) => w?.en && addReactivate(w.en, { vi: w.vi, source: sit.id }))
-        const turns = (r.turns || []).map((t, i) => ({ ...t, said: t.said || mine[i]?.text, prev: mine[i] ? prevAi(mine[i]) : '', errors: t.errors || [] }))
-        setFeedback((f) => ({ ...f, loading: false, corrections: turns.length ? turns : f.corrections, extra: r.reactivate || [], summary: r.summary_vi, source: 'ai' }))
-      } catch (e) {
-        setFeedback((f) => ({ ...f, loading: false, aiError: String(e.message || e) }))
-      }
+    if (aiEnabled() && mine.length) gradeAi(h, stuck)
+  }
+  // AI chấm kỹ (gọi lại được khi lỗi)
+  const gradeAi = async (h, stuck) => {
+    const mine = h.filter((x) => x.who === 'me')
+    const prevAi = (m) => { const i = h.indexOf(m); for (let k = i - 1; k >= 0; k--) if (h[k].who === 'ai') return h[k].text; return '' }
+    try {
+      setFeedback((f) => ({ ...f, loading: true, aiError: '' }))
+      const r = await roleplayFeedback({ scenario: { ...R, titleVi: sit.titleVi }, history: h, stuckWords: stuck })
+      ;(r.reactivate || []).forEach((w) => w?.en && addReactivate(w.en, { vi: w.vi, source: sit.id }))
+      const turns = (r.turns || []).map((t, i) => ({ ...t, said: t.said || mine[i]?.text, prev: mine[i] ? prevAi(mine[i]) : '', errors: t.errors || [] }))
+      setFeedback((f) => ({ ...f, loading: false, corrections: turns.length ? turns : f.corrections, extra: r.reactivate || [], summary: r.summary_vi, source: 'ai' }))
+    } catch (e) {
+      setFeedback((f) => ({ ...f, loading: false, aiError: String(e.message || e), retry: () => gradeAi(h, stuck) }))
     }
   }
 
@@ -357,7 +361,7 @@ function Feedback({ sit, fb, history, error, onExit }) {
           {fb.loading && <span className="text-xs text-slate-500">🤖 AI đang phân tích…<Elapsed /></span>}
         </div>
         {fb.summary && <div className="text-sm text-indigo-700">{fb.summary}</div>}
-        {fb.aiError && <div className="text-sm text-rose-600">AI lỗi: {fb.aiError}</div>}
+        {fb.aiError && <div className="flex flex-wrap items-center gap-2 text-sm text-rose-600">AI lỗi: {fb.aiError} {fb.retry && !fb.loading && <button className="btn-primary !py-1 text-xs" onClick={fb.retry}>🔄 Chấm lại bằng AI</button>}</div>}
         {fb.corrections.length === 0 && <div className="text-sm text-slate-500">Không có lượt nói nào để nhận xét.</div>}
         {fb.corrections.map((c, i) => (
           <div key={i} className="rounded-xl border border-slate-200 p-3 space-y-2 text-sm">
@@ -380,7 +384,7 @@ function Feedback({ sit, fb, history, error, onExit }) {
             <div className="grid gap-2 sm:grid-cols-2">
               <div className="rounded-xl bg-amber-50 p-3">
                 <div className="label !text-amber-700 mb-1">✏️ Sửa theo ý bạn</div>
-                {c.fixed ? <>{c.fixed} <button className="text-slate-400 hover:text-indigo-600" onClick={() => speak(c.fixed)}>🔈</button></> : <span className="text-slate-500">{fb.source === 'ai' ? 'Câu của bạn đã đúng ngữ pháp.' : 'Máy không thấy lỗi phổ biến (AI sẽ chấm kỹ hơn).'}</span>}
+                {c.fixed ? <>{c.fixed} <button className="text-slate-400 hover:text-indigo-600" onClick={() => speak(c.fixed)}>🔈</button></> : <span className="text-slate-500">{fb.source === 'ai' ? 'Câu của bạn đã đúng ngữ pháp.' : (fb.loading ? 'Đang chờ AI chấm kỹ…' : 'Máy chỉ bắt được vài lỗi phổ biến và chưa thấy lỗi – cần AI chấm kỹ (nhập API key / bấm Chấm lại).')}</span>}
               </div>
               <div className="rounded-xl bg-emerald-50 p-3">
                 <div className="label !text-emerald-600 mb-1">🗣️ Tự nhiên hơn</div>

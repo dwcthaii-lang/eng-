@@ -7,12 +7,41 @@ export function aiEnabled() {
   return (s.aiProvider === 'gemini' && s.geminiKey) || (s.aiProvider === 'openai' && s.openaiKey)
 }
 
+// Đọc JSON từ câu trả lời AI – chịu được lỗi vặt: ```json, dấu phẩy thừa, xuống dòng trong chuỗi, bị cắt cụt giữa chừng
+function repairJson(t) {
+  let out = '', inStr = false, esc = false
+  const stack = []
+  for (const ch of t) {
+    if (inStr) {
+      if (esc) { esc = false; out += ch; continue }
+      if (ch === '\\') { esc = true; out += ch; continue }
+      if (ch === '"') { inStr = false; out += ch; continue }
+      if (ch === '\n') { out += '\\n'; continue }
+      if (ch === '\r' || ch === '\t') { out += ' '; continue }
+      out += ch; continue
+    }
+    if (ch === '"') inStr = true
+    else if (ch === '{' || ch === '[') stack.push(ch === '{' ? '}' : ']')
+    else if (ch === '}' || ch === ']') stack.pop()
+    out += ch
+  }
+  if (inStr) out += '"'
+  out = out.replace(/,\s*$/, '').replace(/:\s*$/, ': null')
+  while (stack.length) out += stack.pop()
+  return out.replace(/,(\s*[}\]])/g, '$1')
+}
 function extractJson(text) {
-  const t = text.trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim()
+  const t = String(text || '').trim().replace(/^```(?:json)?/i, '').replace(/```\s*$/, '').trim()
   try { return JSON.parse(t) } catch {}
-  const m = t.match(/\{[\s\S]*\}/)
-  if (m) return JSON.parse(m[0])
-  throw new Error('AI không trả về JSON hợp lệ')
+  const start = t.search(/[{[]/)
+  const body = start >= 0 ? t.slice(start) : t
+  const m = body.match(/^[\s\S]*[}\]]/)
+  for (const cand of [m?.[0], body]) {
+    if (!cand) continue
+    try { return JSON.parse(cand) } catch {}
+    try { return JSON.parse(repairJson(cand)) } catch {}
+  }
+  throw new Error('AI trả dữ liệu lỗi định dạng')
 }
 
 export let lastUsedModel = ''
@@ -427,7 +456,14 @@ export function askText(system, user, onText, { maxMs = 60000, bg = false } = {}
 }
 
 export async function askJson(system, user, { maxMs = 60000, bg = false, temperature = 0.7, onText } = {}) {
-  return extractJson(await callAI({ system, user, json: true, temperature, onText, maxMs, bg }))
+  const t0 = Date.now()
+  try {
+    return extractJson(await callAI({ system, user, json: true, temperature, onText, maxMs, bg }))
+  } catch (e) {
+    // AI trả JSON hỏng → hỏi lại 1 lần (nhiệt độ thấp, nhắc JSON hợp lệ) nếu còn thời gian
+    if (!/định dạng/.test(String(e.message)) || Date.now() - t0 > maxMs * 0.7) throw e
+    return extractJson(await callAI({ system: system + ' Output MUST be one complete, valid JSON object (escape quotes inside strings, no trailing commas).', user, json: true, temperature: 0.1, maxMs, bg }))
+  }
 }
 
 const LEARNER = 'The learner is a Vietnamese master\'s student in semiconductor engineering living in an international dorm in Taiwan. Good reading vocabulary, weak speaking reflexes. Speech comes from browser speech recognition, so ignore punctuation/capitalization and small recognition errors.'
@@ -459,29 +495,50 @@ Speak naturally like a real person (contractions, casual or academic register as
   )
 }
 
-// Module 3: sửa 3 lỗi diễn đạt tự nhiên nhất + từ bị bí
-export function roleplayFeedback({ scenario, history, stuckWords }) {
-  const convo = history.map((h, i) => `${h.who === 'ai' ? scenario.aiName : 'Learner'}: ${h.text}`).join('\n')
-  const lines = history.filter((h) => h.who === 'me').map((h) => h.text)
-  return askJson(
-    `You are a strict but kind English speaking teacher (IELTS examiner standard). ${LEARNER} All explanations in Vietnamese, concrete: name the rule/collocation, why it is wrong or odd for a native speaker, and how to fix it. Return JSON only.`,
-    `Roleplay: ${scenario.titleVi} (${scenario.setupEn})
+// Module 3: chấm KỸ từng câu người học nói trong hội thoại
+const SPEAK_RULES = `GRADING RULES (strict, like an IELTS speaking examiner who also teaches):
+- Judge EVERY line on: (1) does it actually answer / react to what the partner just said (relevance, completeness — e.g. if asked "Did you report it?" they must say whether and what they will do), (2) grammar (tense, articles, prepositions, verb patterns, subject-verb agreement, modal + base verb), (3) word choice & collocation, (4) naturalness & register for this situation, (5) fluency-friendly phrasing.
+- Lines marked [typed] were TYPED: spelling and typos count as errors. Lines marked [spoken] came from speech recognition: ignore capitalization/punctuation and obvious single-word recognition slips, but still judge grammar and word choice.
+- "errors": list EVERY real problem (up to 8), most serious first — including unnatural phrasing (e.g. "I will message to dorm office" → "I'll message the dorm office"), missing articles, wrong prepositions, too-short/blunt replies that sound rude or don't answer. Never return an empty list unless the line is fully natural AND appropriate.
+- "fixed" = the learner's OWN sentence with every listed error corrected, keeping their idea and as much of their wording as possible. Must differ from "said" whenever errors exist.
+- "better" = what a fluent native speaker would naturally say at this exact point (may add a short follow-up that keeps the conversation going).
+- score: 10 = native-like and fully appropriate; 7-8 = understandable with minor issues; 5-6 = clear errors or incomplete answer; ≤4 = hard to understand or off-topic. Do not inflate.
+- All explanations in Vietnamese, concrete: name the rule/collocation, why it is wrong or odd to a native speaker, and the correct form.`
+const TURN_SCHEMA = `{"said":"learner line exactly","score":0-10,"verdict_vi":"1-2 câu: câu này đã trả lời đúng ý/ngữ cảnh chưa, vấn đề lớn nhất","errors":[{"wrong":"exact words from the line","fix":"correction","type":"grammar|spelling|word|collocation|usage|unnatural|missing|relevance","why_vi":"giải thích cụ thể"}],"fixed":"...","better":"...","why_vi":"vì sao cách nói 'better' hay hơn, cụm nào đáng học"}`
+const fixTurn = (t) => { if (t && (!t.fixed || sameText(t.fixed, t.said)) && t.errors?.length) t.fixed = applyErrorList(t.said || '', t.errors); return t }
+
+export async function roleplayFeedback({ scenario, history, stuckWords }) {
+  const convo = history.map((h) => `${h.who === 'ai' ? scenario.aiName : 'Learner'}: ${h.text}`).join('\n')
+  const mine = history.filter((h) => h.who === 'me')
+  const lines = mine.map((h) => `[${h.typed ? 'typed' : 'spoken'}] ${h.text}`)
+  const system = `You are a strict but kind English speaking teacher. ${LEARNER.replace(/, so ignore[^.]*\./, '.')} ${SPEAK_RULES} Return JSON only.`
+  try {
+    const r = await askJson(system,
+      `Roleplay: ${scenario.titleVi} (${scenario.setupEn})
 Full conversation:
 ${convo}
 Words the learner needed hints for: ${stuckWords.join(', ') || 'none'}
 
-Review EVERY learner line below, in order (judge grammar, word choice, naturalness, register AND whether it replies appropriately to what ${scenario.aiName} just said):
+Grade EVERY learner line below, in order (${lines.length} lines → exactly ${lines.length} items in "turns"):
 ${JSON.stringify(lines)}
 
 Return JSON:
-{"turns":[{"said":"learner line exactly","score":0-10,"verdict_vi":"1 câu: câu này trả lời đúng ý/đúng ngữ cảnh chưa, vấn đề lớn nhất","errors":[{"wrong":"exact words from the line","fix":"correction","type":"grammar|word|usage|unnatural|missing","why_vi":"giải thích ngắn gọn nhưng cụ thể"}],"fixed":"the learner's OWN sentence with ALL listed errors corrected — keep their idea and wording; never just copy it if errors exist","better":"how a native speaker would naturally say it here","why_vi":"vì sao cách nói 'better' hay hơn"}],
+{"turns":[${TURN_SCHEMA}],
  "reactivate":[{"en":"useful chunk the learner lacked","vi":"nghĩa"}],
- "summary_vi":"2 câu: điểm mạnh + điều quan trọng nhất cần cải thiện"}`,
-    { maxMs: 60000, temperature: 0.3 }
-  ).then((r) => {
-    ;(r.turns || []).forEach((t) => { if (t && (!t.fixed || sameText(t.fixed, t.said)) && t.errors?.length) t.fixed = applyErrorList(t.said || '', t.errors) })
-    return r
-  })
+ "summary_vi":"2-3 câu: điểm mạnh + 2 điều quan trọng nhất cần cải thiện (cụ thể)"}`,
+      { maxMs: 60000, temperature: 0.2 })
+    r.turns = (r.turns || []).map(fixTurn)
+    if (r.turns.length >= Math.ceil(mine.length * 0.8)) return r
+  } catch (e) { if (!/định dạng|JSON/.test(String(e.message))) throw e }
+  // Dự phòng: chấm TỪNG câu (gói nhỏ, ít lỗi định dạng hơn)
+  const prevOf = (m) => { const i = history.indexOf(m); for (let k = i - 1; k >= 0; k--) if (history[k].who === 'ai') return history[k].text; return '' }
+  const turns = await Promise.all(mine.map((m) => askJson(system,
+    `Roleplay: ${scenario.titleVi} (${scenario.setupEn})
+${scenario.aiName} said: "${prevOf(m)}"
+Learner replied [${m.typed ? 'typed' : 'spoken'}]: "${m.text}"
+Return JSON: ${TURN_SCHEMA}`, { maxMs: 45000, temperature: 0.2 }).then(fixTurn, () => null)))
+  if (!turns.some(Boolean)) throw new Error('AI chưa chấm được – bấm “Chấm lại bằng AI”')
+  return { turns: turns.map((t, i) => t || { said: mine[i].text, errors: [] }), reactivate: [], summary_vi: '' }
 }
 
 // Quy tắc chấm chung cho bài VIẾT/DỊCH: chấm theo Ý, không theo từ khoá; bản sửa phải sửa THẬT
