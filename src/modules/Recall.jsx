@@ -61,7 +61,7 @@ const FR = { common: 0, sometimes: 1, rare: 2 }
 export default function Recall({ mode: routeMode }) {
   const settings = useStore((s) => s.settings)
   const reactivateCount = useStore((s) => Object.values(s.vocab).filter((v) => v.reactivate && v.stage !== 'mastered').length)
-  const [tier, setTier] = useState('all')
+  const [tier, setTier] = useState(() => (routeMode?.startsWith('tier-') ? routeMode.slice(5) : 'all'))
   const [queue, setQueue] = useState(() => (routeMode === 'review' ? buildQueue({ tier: 'all', mode: 'review', size: 50 }) : null))
   const [idx, setIdx] = useState(0)
   const [results, setResults] = useState([])
@@ -80,7 +80,7 @@ export default function Recall({ mode: routeMode }) {
           <div>
             <div className="label mb-2">Chủ đề</div>
             <div className="flex flex-wrap gap-2">
-              {[['all', 'Tất cả các tầng'], ['1', TIERS[1].label], ['2', TIERS[2].label], ['3', TIERS[3].label]].map(([k, l]) => (
+              {[['all', 'Tất cả các tầng'], ['1', TIERS[1].label], ['2', TIERS[2].label], ['3', TIERS[3].label], ['4', TIERS[4].label]].map(([k, l]) => (
                 <button key={k} onClick={() => setTier(k)} className={tier === k ? 'btn-primary' : 'btn-ghost'}>{l}</button>
               ))}
             </div>

@@ -15,6 +15,7 @@ import { AiNotice } from './components/AiNotice'
 import Recall from './modules/Recall'
 import Listening from './modules/Listening'
 import Roleplay from './modules/Roleplay'
+import Book from './modules/Book'
 import Vocabulary from './modules/Vocabulary'
 import Writing from './modules/Writing'
 import Library from './modules/Library'
@@ -28,6 +29,7 @@ const NAV = [
   { path: 'recall', label: 'Từ vựng chủ động', short: 'Nói', icon: '🗣️', hint: 'M1 · 20′', main: true },
   { path: 'listening', label: 'Nghe cai phụ đề', short: 'Nghe', icon: '🎧', hint: 'M2 · 25′', main: true },
   { path: 'roleplay', label: 'Nhập vai phản xạ', short: 'Nhập vai', icon: '⏱️', hint: 'M3 · 30′', main: true },
+  { path: 'book', label: 'Ôn kiến thức sách', short: 'Sách', icon: '📖', hint: '15 chương' },
   { path: 'grammar', label: 'Ngữ pháp', short: 'Ngữ pháp', icon: '📐', hint: 'thì · câu ĐK' },
   { path: 'writing', label: 'Đọc & Viết', short: 'Đọc-Viết', icon: '✍️', hint: '15′' },
   { path: 'vocab', label: 'Kho từ vựng', short: 'Từ vựng', icon: '📚', hint: 'cụm từ' },
@@ -130,7 +132,7 @@ export default function App() {
   const toggleTheme = () => update((d) => { d.settings.theme = isDarkNow() ? 'light' : 'dark' })
   useEffect(() => setMoreOpen(false), [page])
 
-  const moduleKey = { recall: 'recall', listening: 'listening', roleplay: 'roleplay', writing: 'writing', vocab: 'recall', review: 'recall', course: 'course', grammar: 'grammar', pron: 'recall' }[page]
+  const moduleKey = { recall: 'recall', listening: 'listening', roleplay: 'roleplay', writing: 'writing', vocab: 'recall', review: 'recall', course: 'course', grammar: 'grammar', pron: 'recall', book: 'book' }[page]
   useActiveTime(moduleKey)
 
   let content
@@ -142,6 +144,7 @@ export default function App() {
     case 'recall': content = <Recall key={param || 'x'} mode={param} />; break
     case 'listening': content = <Listening key={param || 'x'} id={param} />; break
     case 'roleplay': content = <Roleplay key={param || 'x'} id={param} />; break
+    case 'book': content = <Book key={param || 'x'} id={param} />; break
     case 'vocab': content = <Vocabulary />; break
     case 'writing': content = <Writing tab={param} id={param2} />; break
     case 'library': content = <Library />; break

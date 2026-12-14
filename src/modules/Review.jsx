@@ -39,13 +39,14 @@ export default function Review() {
           {later.length > 0 && <button className="ml-2 text-indigo-600 underline" onClick={() => setShowLater((x) => !x)}>{showLater ? 'Ẩn' : `Xem ${later.length} bài để dành`}</button>}
         </div>
       )}
-      <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 mb-4">
+      <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 mb-4">
         {[
           ['🗣️ Thẻ nói', recallDue.length],
           ['📚 Cụm từ', vocabDue.length],
           ['🎧 Nghe', due.filter((r) => r.type === 'listening').length],
           ['🧭 Chủ đề từ vựng', due.filter((r) => r.type === 'unit').length],
           ['📐 Ngữ pháp', due.filter((r) => r.type === 'grammar').length],
+          ['📖 Kiến thức sách', due.filter((r) => r.type === 'book').length],
           ['⏱️ Nhập vai + ✍️ Dịch', due.filter((r) => r.type === 'roleplay' || r.type === 'translate').length],
         ].map(([k, v]) => (
           <div key={k} className={`card !p-4 ${v ? 'border-rose-200' : ''}`}><div className="text-sm text-slate-500">{k}</div><div className={`text-3xl font-bold ${v ? 'text-rose-600' : 'text-emerald-600'}`}>{v}</div></div>

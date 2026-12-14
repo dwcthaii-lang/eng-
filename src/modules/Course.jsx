@@ -51,7 +51,7 @@ export function courseDueItems(state = getState(), { all = false } = {}) {
 }
 
 function levelUnlocked(level, units, vocab, manual) {
-  if (level <= 1 || level === 5 || level <= manual) return true // Chuyên ngành: luôn mở
+  if (level <= 1 || level === 5 || level === 6 || level <= manual) return true // Chuyên ngành: luôn mở
   const prev = units.filter((u) => u.level === level - 1)
   const tot = prev.reduce((a, u) => a + u.items.length, 0)
   const spoken = prev.reduce((a, u) => a + unitStats(u, vocab).spoken, 0)
@@ -103,7 +103,7 @@ function Overview({ units }) {
         </div>
       </div>
 
-      {[5, 1, 2, 3, 4].map((lv) => {
+      {[5, 6, 1, 2, 3, 4].map((lv) => {
         const L = LEVELS[lv]
         const list = units.filter((u) => u.level === lv)
         const open = levelUnlocked(lv, units, vocab, settings.courseUnlocked)
