@@ -1,3 +1,4 @@
+import { bookTranslations } from './bookExtra'
 // Đoạn văn tiếng Việt để dịch sang tiếng Anh. glossary = gợi ý từ khó (bấm mới hiện).
 export const translationSet = [
   { id: 'tr-laundry', tier: 1, situationId: 'dorm-laundry', titleVi: 'Nhắn tin báo máy giặt hỏng',
@@ -142,5 +143,7 @@ export const translationSet = [
 
 // Gồm cả đoạn dịch AI tạo thêm (lưu trong trình duyệt) – học không giới hạn
 import { getState, useStore } from '../lib/store'
+translationSet.push(...bookTranslations)
+
 export function getTranslations(state = getState()) { return [...translationSet, ...(state.customTranslations || [])] }
 export function useTranslations() { const c = useStore((s) => s.customTranslations); return [...translationSet, ...(c || [])] }

@@ -185,7 +185,7 @@ function Session({ sit, mode, onExit }) {
       if (userTurns >= MAX_AI_TURNS) return finish(h)
       setPhase('thinking')
       try {
-        const scenario = { ...R, titleVi: sit.titleVi }
+        const scenario = { ...R, titleVi: sit.titleVi, tier: sit.tier }
         const r = await roleplayTurn({ scenario, history: h })
         if (r.end && userTurns >= 3) return finish([...h, { who: 'ai', text: r.reply }])
         setCurrentAi({ text: r.reply, hint: (r.hint || []).slice(0, 3), model: '' })

@@ -47,7 +47,7 @@ export default function Review() {
           ['🧭 Chủ đề từ vựng', due.filter((r) => r.type === 'unit').length],
           ['📐 Ngữ pháp', due.filter((r) => r.type === 'grammar').length],
           ['📖 Kiến thức sách', due.filter((r) => r.type === 'book').length],
-          ['⏱️ Nhập vai + ✍️ Dịch', due.filter((r) => r.type === 'roleplay' || r.type === 'translate').length],
+          ['⏱️ Nhập vai + ✍️ Đọc/Dịch', due.filter((r) => r.type === 'roleplay' || r.type === 'translate' || r.type === 'reading').length],
         ].map(([k, v]) => (
           <div key={k} className={`card !p-4 ${v ? 'border-rose-200' : ''}`}><div className="text-sm text-slate-500">{k}</div><div className={`text-3xl font-bold ${v ? 'text-rose-600' : 'text-emerald-600'}`}>{v}</div></div>
         ))}

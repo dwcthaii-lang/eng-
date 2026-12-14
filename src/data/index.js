@@ -4,6 +4,7 @@ import { careerSituations } from './career'
 import { lifeSituations } from './life'
 import { campusSituations } from './campus'
 import { bookSituations } from './book'
+import { bookSituations2 } from './bookExtra'
 import { getState, useStore } from '../lib/store'
 
 // Mức độ thường gặp + nhóm chủ đề cho các tình huống có sẵn (bài mới khai báo trực tiếp trong file)
@@ -17,7 +18,7 @@ const META = {
   'car-conference': ['sometimes', 'Học thuật'], 'car-interview': ['rare', 'Sự nghiệp'], 'car-vendor': ['sometimes', 'Sự nghiệp'], 'car-handover': ['rare', 'Sự nghiệp'],
 }
 const withMeta = (s) => ({ ...s, freq: s.freq || META[s.id]?.[0] || 'sometimes', cat: s.cat || META[s.id]?.[1] || '' })
-export const baseSituations = [...dormSituations, ...lifeSituations, ...labSituations, ...campusSituations, ...careerSituations, ...bookSituations].map(withMeta)
+export const baseSituations = [...dormSituations, ...lifeSituations, ...labSituations, ...campusSituations, ...careerSituations, ...bookSituations2, ...bookSituations].map(withMeta)
 
 export const FREQS = [
   ['common', '🔥 Thường gặp', 'Gặp gần như mỗi tuần – học trước'],
