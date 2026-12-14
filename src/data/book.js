@@ -31,3 +31,26 @@ export const bookSituations = bookChapters.map((c) => ({
     ...c.roleplay,
   },
 }))
+
+// ── Kiến thức sách làm NGUỒN cho AI khi tạo bài/hội thoại mới (tầng 2–4, từ vựng chuyên ngành)
+// Chọn các ý chính của chương liên quan nhất tới chủ đề (so khớp thuật ngữ Anh/Việt); không khớp → lấy ngẫu nhiên 1 chương.
+const lc = (x) => String(x || '').toLowerCase()
+function chapterScore(c, text) {
+  let sc = 0
+  for (const line of c.terms.trim().split('\n')) {
+    const [en, vi] = line.split('|')
+    if (en && en.length > 3 && text.includes(lc(en))) sc += 3
+    const viKey = lc(vi).split(/[(,–-]/)[0].trim()
+    if (viKey.length > 4 && text.includes(viKey)) sc += 2
+  }
+  for (const w of lc(c.title).split(/[^a-z]+/)) if (w.length > 4 && text.includes(w)) sc += 2
+  return sc
+}
+export function bookFacts(topic = '', { max = 7, fallback = true } = {}) {
+  const text = lc(topic)
+  const ranked = bookChapters.map((c) => [chapterScore(c, text), c]).filter(([s]) => s > 0).sort((a, b) => b[0] - a[0])
+  let chs = ranked.slice(0, 2).map(([, c]) => c)
+  if (!chs.length) { if (!fallback) return ''; chs = [bookChapters[Math.floor(Math.random() * bookChapters.length)]] }
+  const facts = chs.flatMap((c) => c.points.map((p) => `- (Ch.${c.ch} ${c.title}, sec. ${p.src}) ${p.en}`)).slice(0, max)
+  return `Ground the technical content in these facts from the learner's own textbook (H. Xiao, Introduction to Semiconductor Manufacturing Technology, 2nd ed.). Build the lesson around one or more of them when relevant, never contradict them, and do not invent numbers that are not given here:\n${facts.join('\n')}`
+}

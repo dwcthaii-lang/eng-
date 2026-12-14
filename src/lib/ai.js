@@ -1,6 +1,7 @@
 // Gọi Gemini / OpenAI trực tiếp từ trình duyệt (API key lưu cục bộ trong LocalStorage)
 import { getState } from './store'
 import { TIER_AI } from '../data'
+import { bookFacts } from '../data/book'
 
 export function aiEnabled() {
   const s = getState().settings
@@ -488,6 +489,7 @@ export function roleplayTurn({ scenario, history }) {
   const convo = history.map((h) => `${h.who === 'ai' ? scenario.aiName : 'Learner'}: ${h.text}`).join('\n')
   return askJson(
     `You play ${scenario.aiName}, ${scenario.aiRoleEn}. Scenario: ${scenario.setupEn}. ${LEARNER}
+${scenario.tier >= 2 ? bookFacts(`${scenario.titleVi || ''} ${scenario.setupEn || ''} ${scenario.aiRoleEn || ''}`, { max: 6, fallback: scenario.tier === 4 }) : ''}
 Speak naturally like a real person (contractions, casual or academic register as fits), 1-2 short sentences per turn, max 35 words, and always end with something the learner must respond to. Return JSON only.`,
     `Conversation so far:\n${convo}\n\nWrite your next line. Return JSON: {"reply": "your line", "hint": ["2-3 English keywords/chunks the learner could use to answer"], "end": boolean (true if the conversation reached a natural ending)}`
   ,
@@ -707,6 +709,7 @@ export function generateTranslation({ tier, topicVi, avoid = [] }) {
     `You write Vietnamese→English translation exercises. ${LEARNER} Return JSON only.`,
     `Create ONE new short paragraph (3-5 sentences, 50-90 Vietnamese words) for tier ${tier}: ${TIER_AI[tier] || TIER_AI[1]}.
 Topic (Vietnamese, may be empty → choose a realistic, useful one): "${topicVi || ''}"
+${tier >= 2 ? bookFacts(topicVi, { fallback: tier !== 3 }) : ''}
 Already existing exercises (must be DIFFERENT): ${avoid.slice(-40).join('; ') || 'none'}
 The Vietnamese must sound like a real message/speech a Vietnamese student would write or say (natural Vietnamese, not translated-sounding). The English must be natural, idiomatic, the way a fluent speaker would say it${tier === 3 ? ' in a professional setting' : ''}.
 Return JSON: {"titleVi": "tiêu đề ngắn", "freq": "common|sometimes|rare", "vi": "đoạn tiếng Việt", "en": "natural English translation", "glossary": [["cụm tiếng Việt khó", "natural English chunk used in 'en'"], … 5 items]}`,
@@ -720,6 +723,7 @@ export function generateReading({ tier, topicVi, avoid = [] }) {
     `You write short authentic English reading texts for a learner. ${LEARNER} Return JSON only.`,
     `Write ONE new realistic text (90-140 words) for tier ${tier}: ${TIER_AI[tier] || TIER_AI[1]} — e.g. a notice, email, message thread, abstract, news snippet, job ad or instructions.
 Topic (Vietnamese, may be empty → choose): "${topicVi || ''}"
+${tier >= 2 ? bookFacts(topicVi, { fallback: tier !== 3 }) : ''}
 Existing texts (must be DIFFERENT): ${avoid.join('; ') || 'none'}
 Wrap 5-7 useful, reusable spoken chunks/collocations in {{double braces}} exactly as they appear in the text.
 Return JSON: {"title": "English title", "titleVi": "tiêu đề tiếng Việt", "text": "the text with {{chunks}}", "questions": ["2 short comprehension/discussion questions to answer out loud"]}`,
@@ -752,6 +756,7 @@ export function generateSituation({ tier, topicVi, avoid = [] }) {
     `You create English speaking & listening lessons. ${LEARNER} Return JSON only, exactly following the schema.`,
     `Create ONE new lesson situation. Tier ${tier} (${TIER_AI[tier] || TIER_AI[1]}).
 Topic idea from learner (Vietnamese, may be empty): "${topicVi || ''}"
+${tier >= 2 ? bookFacts(topicVi, { fallback: tier !== 3 }) : ''}
 Already existing lessons (create something clearly DIFFERENT): ${avoid.slice(-40).join('; ') || 'none'}
 
 Schema:
@@ -782,6 +787,7 @@ export function generateUnitItems({ title, levelName, existing, count = 15 }) {
     `You are an English vocabulary curriculum designer focusing on natural spoken British/American English. ${LEARNER} Return JSON only.`,
     `Topic: "${title}" — level: ${levelName}.
 Already learned (do NOT repeat): ${existing.join('; ')}
+${/ESP|Học thuật|15 chương/.test(levelName) ? bookFacts(title, { fallback: false }) : ''}
 ${/ESP|Học thuật/.test(levelName) ? 'Give ${count} NEW technical terms that researchers in this field really use (semiconductor physics / optics / materials / lab work). For numbers, units, symbols or equations: "en" = how it is SPOKEN aloud, "sym" = written notation. Vietnamese meaning = the usual Vietnamese technical term (+ IPA for hard words).'.replace('${count}', count) : `Give ${count} NEW high-frequency words, collocations, phrasal verbs or short everyday sentences that native speakers really use for this topic at this level.`}
 Return JSON: {"items": [{"en": "word/chunk", "vi": "nghĩa tiếng Việt ngắn gọn", "ex": "one natural spoken example sentence that CONTAINS the exact chunk", "sym": "written notation, or empty"}]}`
   ,

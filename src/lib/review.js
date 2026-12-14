@@ -11,6 +11,7 @@ export const REVIEW_TYPES = {
   translate: { label: 'Dịch Việt→Anh', icon: '✍️', href: (r) => `#/writing/translate/${r.refId}` },
   unit: { label: 'Chủ đề từ vựng', icon: '🧭', href: (r) => `#/course/${r.refId}/review` },
   grammar: { label: 'Ngữ pháp', icon: '📐', href: (r) => `#/grammar/${r.refId}/review` },
+  reading: { label: 'Bài đọc', icon: '📖', href: (r) => `#/writing/read/${r.refId}` },
   book: { label: 'Kiến thức sách', icon: '📖', href: (r) => `#/book/${r.refId}` },
 }
 

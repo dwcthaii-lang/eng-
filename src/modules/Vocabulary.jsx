@@ -1,3 +1,4 @@
+import { WordVi } from '../components/SentenceVi'
 // Kho từ vựng + trạng thái SRS
 import { useMemo, useState } from 'react'
 import { useStore, update } from '../lib/store'
@@ -73,7 +74,7 @@ export default function Vocabulary() {
                   <button className="mr-1 text-slate-400 hover:text-indigo-600" onClick={(e) => { e.stopPropagation(); speak(v.example || v.en) }} title={v.example}>🔈</button>
                   {v.en} {v.reactivate && <span className="chip bg-rose-100 text-rose-700 ml-1">kích hoạt lại</span>}
                 </td>
-                <td className="p-3 text-slate-600">{v.vi}</td>
+                <td className="p-3 text-slate-600">{v.vi || <WordVi en={v.en} className="!text-sm" />}</td>
                 <td className="p-3"><StageChip stage={v.stage} /></td>
                 <td className="p-3">{v.unaidedDays.length}/{MASTERY_DAYS}</td>
                 <td className="p-3 text-slate-500 hidden sm:table-cell">{v.stage === 'mastered' ? '—' : v.nextReview ? (v.nextReview <= today() ? 'Hôm nay' : v.nextReview.slice(5)) : 'Chưa học'}</td>
