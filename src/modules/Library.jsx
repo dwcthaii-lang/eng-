@@ -11,7 +11,7 @@ import { PageHeader, TierChip } from '../components/ui'
 // Kiểm tra & chuẩn hoá một tình huống (từ AI hoặc file)
 export function normalizeSituation(raw, tier) {
   const id = raw.id && !baseSituations.some((b) => b.id === raw.id) ? String(raw.id) : `custom-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
-  const t = [1, 2, 3].includes(Number(raw.tier || tier)) ? Number(raw.tier || tier) : 1
+  const t = [1, 2, 3, 4].includes(Number(raw.tier || tier)) ? Number(raw.tier || tier) : 1
   const recall = (raw.recall || []).slice(0, 4).map((r, i) => ({
     id: `${id}-${i + 1}`, vi: String(r.vi || ''), context: String(r.context || ''),
     chunks: (r.chunks || []).slice(0, 4).map((c) => ({ en: String(c.en || ''), vi: String(c.vi || '') })).filter((c) => c.en),
