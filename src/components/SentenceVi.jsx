@@ -9,14 +9,16 @@ import { Elapsed } from './Elapsed'
 
 export function SentenceVi({ en, vi, ctx = '', className = '' }) {
   const show = useStore((s) => s.settings.showSentenceVi)
-  const [res, setRes] = useState(() => (vi ? { vi, by: 'data' } : cachedTranslation(en)))
+  let [res, setRes] = useState(() => (vi ? { vi, by: 'data' } : cachedTranslation(en)))
   const [failed, setFailed] = useState(false)
   const [polishing, setPolishing] = useState(false)
   useEffect(() => {
     if (!show || vi) return
     let alive = true
     const cur = cachedTranslation(en)
-    if (cur) setRes(cur)
+    setRes(cur || null)
+    setFailed(false)
+    setPolishing(false)
     if (!cur) translateText(en).then((r) => { if (!alive) return; if (r) setRes((x) => (x?.by === 'AI' ? x : r)); else if (!aiEnabled()) setFailed(true) })
     if (aiEnabled() && cur?.by !== 'AI') {
       setPolishing(true)
@@ -25,6 +27,8 @@ export function SentenceVi({ en, vi, ctx = '', className = '' }) {
     return () => { alive = false }
   }, [en, vi, show])
   if (!show) return null
+  // Có nghĩa sẵn trong dữ liệu → luôn dùng đúng nghĩa của câu hiện tại (tránh giữ nghĩa câu trước khi component được tái dùng)
+  if (vi) res = { vi, by: 'data' }
   return (
     <div data-no-lookup className={`text-base text-slate-500 ${className}`}>
       🇻🇳 {res ? res.vi : failed ? <span className="text-xs">(chưa dịch được – kiểm tra mạng)</span> : <span className="text-xs">đang dịch…</span>}
