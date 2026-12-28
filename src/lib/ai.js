@@ -782,17 +782,44 @@ Natural, real-life language, 30-60 seconds of audio.`
 }
 
 // Thêm từ/cụm từ mới cho một chủ đề của Lộ trình từ vựng
-export function generateUnitItems({ title, levelName, existing, count = 15 }) {
-  return askJson(
-    `You are an English vocabulary curriculum designer focusing on natural spoken British/American English. ${LEARNER} Return JSON only.`,
+// Chuẩn hoá kết quả AI trả về cho danh sách từ: chấp nhận mảng gốc, tên khoá khác ("words", "terms"…), tên trường khác
+const pickStr = (o, keys) => { for (const k of keys) { const v = o?.[k]; if (typeof v === 'string' && v.trim()) return v.trim(); if (typeof v === 'number') return String(v) } return '' }
+export function normalizeUnitItems(r) {
+  let arr = Array.isArray(r) ? r : Array.isArray(r?.items) ? r.items : null
+  if (!arr && r && typeof r === 'object') arr = Object.values(r).find((v) => Array.isArray(v)) || (r.data && Object.values(r.data).find((v) => Array.isArray(v))) || []
+  return (arr || []).map((i) => {
+    if (typeof i === 'string') { const [en, vi, ex] = i.split('|').map((x) => x?.trim()); return { en, vi, ex } }
+    const out = {
+      en: pickStr(i, ['en', 'term', 'word', 'chunk', 'phrase', 'english', 'English', 'item']),
+      vi: pickStr(i, ['vi', 'meaning', 'vietnamese', 'Vietnamese', 'nghia', 'meaning_vi', 'translation']),
+      ex: pickStr(i, ['ex', 'example', 'sentence', 'example_en', 'exampleSentence']),
+    }
+    const sym = pickStr(i, ['sym', 'symbol', 'notation'])
+    if (sym) out.sym = sym
+    return out
+  }).filter((i) => i.en && i.vi && i.ex)
+}
+
+export async function generateUnitItems({ title, levelName, existing, count = 15 }) {
+  const isEsp = /ESP|Học thuật|15 chương/.test(levelName)
+  const system = `You are an English vocabulary curriculum designer focusing on natural spoken British/American English. ${LEARNER} Return JSON only.`
+  const ask = (extra = '') => askJson(
+    system,
     `Topic: "${title}" — level: ${levelName}.
 Already learned (do NOT repeat): ${existing.join('; ')}
-${/ESP|Học thuật|15 chương/.test(levelName) ? bookFacts(title, { fallback: false }) : ''}
-${/ESP|Học thuật/.test(levelName) ? 'Give ${count} NEW technical terms that researchers in this field really use (semiconductor physics / optics / materials / lab work). For numbers, units, symbols or equations: "en" = how it is SPOKEN aloud, "sym" = written notation. Vietnamese meaning = the usual Vietnamese technical term (+ IPA for hard words).'.replace('${count}', count) : `Give ${count} NEW high-frequency words, collocations, phrasal verbs or short everyday sentences that native speakers really use for this topic at this level.`}
-Return JSON: {"items": [{"en": "word/chunk", "vi": "nghĩa tiếng Việt ngắn gọn", "ex": "one natural spoken example sentence that CONTAINS the exact chunk", "sym": "written notation, or empty"}]}`
-  ,
+${isEsp ? bookFacts(title, { fallback: false }) : ''}
+${isEsp ? `Give ${count} NEW technical terms that researchers in this field really use (semiconductor physics / optics / materials / lab work / fabrication). For numbers, units, symbols or equations: "en" = how it is SPOKEN aloud, "sym" = written notation. Vietnamese meaning = the usual Vietnamese technical term (+ IPA for hard words).` : `Give ${count} NEW high-frequency words, collocations, phrasal verbs or short everyday sentences that native speakers really use for this topic at this level.`}
+Every item MUST have all three fields "en", "vi", "ex" (non-empty strings).${extra}
+Return JSON: {"items": [{"en": "word/chunk", "vi": "nghĩa tiếng Việt ngắn gọn", "ex": "one natural spoken example sentence that CONTAINS the exact chunk", "sym": "written notation, or empty"}]}`,
     { maxMs: 90000 }
   )
+  const have = new Set(existing.map((x) => String(x).toLowerCase().trim()))
+  const fresh = (r) => normalizeUnitItems(r).filter((i) => !have.has(i.en.toLowerCase()))
+  let items = fresh(await ask())
+  // lần đầu không ra từ mới nào (trùng hết / sai định dạng) → hỏi lại 1 lần, nhấn mạnh yêu cầu
+  if (!items.length) items = fresh(await ask(' Your previous answer contained no usable NEW items: return exactly the JSON shape below, and none of the already-learned items.'))
+  const seen = new Set()
+  return { items: items.filter((i) => { const k = i.en.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true }) }
 }
 
 // Chấm & sửa CẢ CÂU người học nói – trả về dạng dòng để hiện dần (stream)
