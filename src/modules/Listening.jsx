@@ -253,7 +253,7 @@ function GapStep({ sit, settings, playAll, stop, playingLine, onNext }) {
   const playLine = (li) => {
     stop()
     const l = L.lines[li]
-    speak(l.t, { voiceName: l.s === 'A' ? settings.voiceA : settings.voiceB, voiceIndex: l.s === 'A' ? 0 : 1, rate: settings.speechRate })
+    speak(l.t, { voiceName: l.s === 'A' ? settings.voiceA : settings.voiceB, voiceIndex: l.s === 'A' ? 0 : 1, rate: settings.speechRate, managed: true })
   }
   // Nói để điền vào ô đang chọn
   const mic = useMic({
@@ -349,7 +349,7 @@ function GapStep({ sit, settings, playAll, stop, playingLine, onNext }) {
           {gaps.map((g) => (
             <div key={g.key} className="rounded-xl bg-slate-50 p-3 text-sm">
               <b className="text-indigo-700">“{g.text}”</b> — {g.rule}
-              <button className="ml-2 text-slate-400 hover:text-indigo-600" onClick={() => speak(g.text, { rate: 0.9 })}>🔈</button>
+              <button className="ml-2 text-slate-400 hover:text-indigo-600" onClick={() => speak(g.text, { rate: 0.9, managed: true })}>🔈</button>
             </div>
           ))}
           <div className="flex gap-2">

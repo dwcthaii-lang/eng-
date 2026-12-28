@@ -39,13 +39,51 @@ function pickVoice(name, fallbackIndex = 0) {
   return pool[fallbackIndex % Math.max(1, pool.length)] || null
 }
 
+// ───────── Quản lý phát âm: chỉ 1 tiếng tại một thời điểm, tắt ngay khi chuyển câu/thẻ/bài ─────────
+// gen tăng mỗi lần dừng/phát mới → mọi chuỗi đọc cũ (đọc từ rồi đọc câu, đọc cả hội thoại) tự dừng
+let gen = 0
+let currentAudio = null
+let current = null // { text, gen, tracked } – câu đang đọc, để tự tắt khi câu đó không còn trên màn hình
+
 export function stopSpeaking() {
+  gen++
+  current = null
   if (ttsSupported) window.speechSynthesis.cancel()
+  if (currentAudio) { try { currentAudio.pause() } catch {} currentAudio = null; setBusy('audio', false) }
 }
 
-export function speak(text, { voiceName, rate = 1, voiceIndex = 0 } = {}) {
+const norm = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean)
+// Câu đang đọc còn hiện trên trang không? (so theo cụm 3 từ, chịu được việc 1 từ bị che)
+function onScreen(text) {
+  if (typeof document === 'undefined') return true
+  const words = norm(text)
+  if (!words.length) return true
+  const page = ' ' + norm(document.body.innerText).join(' ') + ' '
+  if (words.length < 4) return page.includes(' ' + words.join(' ') + ' ')
+  let hit = 0, n = 0
+  for (let i = 0; i + 2 < words.length; i++, n++) if (page.includes(' ' + words.slice(i, i + 3).join(' ') + ' ')) hit++
+  return hit / n >= 0.5
+}
+
+// Khi nội dung trang đổi (sang câu/thẻ khác) mà câu đang đọc không còn trên màn hình → tắt tiếng
+if (typeof window !== 'undefined' && typeof MutationObserver !== 'undefined') {
+  let t = null
+  const check = () => { t = null; if (current?.tracked && current.gen === gen && !onScreen(current.text)) stopSpeaking() }
+  const start = () => new MutationObserver(() => { if (current?.tracked && !t) t = setTimeout(check, 200) }).observe(document.body, { childList: true, subtree: true, characterData: true })
+  if (document.body) start()
+  else window.addEventListener('DOMContentLoaded', start)
+}
+
+function track(text, managed) {
+  text = plainLine(text)
+  const me = { text, gen, tracked: false }
+  current = me
+  // chỉ theo dõi khi câu đang hiện trên màn hình lúc bắt đầu đọc (câu ẩn như bài nghe "bịt mắt" do module tự quản)
+  if (!managed) setTimeout(() => { if (current === me && me.gen === gen) me.tracked = onScreen(text) }, 350)
+}
+
+function utter(text, { voiceName, rate = 1, voiceIndex = 0 } = {}) {
   return new Promise((resolve) => {
-    if (!ttsSupported) return resolve()
     const u = new SpeechSynthesisUtterance(plainLine(text))
     const v = pickVoice(voiceName, voiceIndex)
     if (v) { u.voice = v; u.lang = v.lang } else u.lang = 'en-US'
@@ -56,13 +94,50 @@ export function speak(text, { voiceName, rate = 1, voiceIndex = 0 } = {}) {
   })
 }
 
+// Dừng mọi tiếng đang phát rồi trả về "phiên" mới; đợi chút để Chrome kịp huỷ câu cũ
+async function fresh() {
+  const busy = ttsSupported && (window.speechSynthesis.speaking || window.speechSynthesis.pending)
+  stopSpeaking()
+  const my = gen
+  if (busy) await new Promise((r) => setTimeout(r, 60))
+  return my
+}
+
+// Đọc 1 câu (tự tắt tiếng cũ). managed = module tự lo việc dừng (không tự tắt theo màn hình)
+export async function speak(text, opts = {}) {
+  if (!ttsSupported) return
+  const my = await fresh()
+  if (my !== gen) return
+  track(text, opts.managed)
+  await utter(text, opts)
+  if (current?.gen === my) current = null
+}
+
+// Đọc nhiều đoạn nối tiếp (vd: từ → câu ví dụ); dừng hẳn nếu có lệnh dừng/phát khác chen vào
+export async function speakSeq(items, { pause = 400, managed } = {}) {
+  if (!ttsSupported) return
+  const my = await fresh()
+  for (let i = 0; i < items.length; i++) {
+    if (my !== gen) return
+    const [text, opts] = items[i]
+    track(text, managed)
+    current.gen = my
+    await utter(text, opts)
+    if (my !== gen) return
+    if (i < items.length - 1) await new Promise((r) => setTimeout(r, pause))
+  }
+  if (current?.gen === my) current = null
+}
+
 // Đọc nhiều dòng hội thoại liên tiếp với 2 giọng A/B
 export async function speakLines(lines, settings, { onLine, shouldStop } = {}) {
+  const my = ttsSupported ? await fresh() : gen
   for (let i = 0; i < lines.length; i++) {
-    if (shouldStop?.()) break
+    if (shouldStop?.() || my !== gen || !ttsSupported) break
     onLine?.(i)
     const isA = lines[i].s === 'A'
-    await speak(lines[i].t, {
+    current = { text: lines[i].t, gen: my, tracked: false }
+    await utter(lines[i].t, {
       voiceName: isA ? settings.voiceA : settings.voiceB,
       voiceIndex: isA ? 0 : 1,
       rate: settings.speechRate,
@@ -169,6 +244,7 @@ export function speakAccent(text, accent = 'US', { rate = 1 } = {}) {
   return new Promise((resolve) => {
     if (!ttsSupported) return resolve(false)
     stopSpeaking()
+    track(text)
     const u = new SpeechSynthesisUtterance(text)
     const v = accentVoice(accent)
     u.lang = accent === 'UK' ? 'en-GB' : 'en-US'
@@ -186,9 +262,10 @@ export function playAudio(url, rate = 1) {
     try {
       stopSpeaking()
       const a = new Audio(url)
+      currentAudio = a
       a.playbackRate = rate
       setBusy('audio', true)
-      a.onended = () => { setBusy('audio', false); resolve(true) }
+      a.onended = () => { if (currentAudio === a) currentAudio = null; setBusy('audio', false); resolve(true) }
       a.onerror = () => { setBusy('audio', false); resolve(false) }
       a.play().catch(() => { setBusy('audio', false); resolve(false) })
     } catch { resolve(false) }

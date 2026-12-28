@@ -7,8 +7,8 @@ import { getState, update, useStore, logHistory } from '../lib/store'
 import { seedVocab, markHeard, recordSpoken, isDue, vocabId, STAGES } from '../lib/srs'
 import { scheduleReview, nextDueLabel } from '../lib/review'
 import { chunkUsed, normalize, stem, similarity } from '../lib/text'
-import { speak, stopSpeaking } from '../lib/speech'
-import { aiEnabled, generateUnitItems, generateUnit } from '../lib/ai'
+import { speak, speakSeq, stopSpeaking } from '../lib/speech'
+import { aiEnabled, generateUnitItems, generateUnit, normalizeUnitItems } from '../lib/ai'
 import { capDueVocab } from '../lib/srs'
 import { useHotkeys } from '../lib/hotkeys'
 import { today } from '../lib/date'
@@ -170,7 +170,7 @@ function NewUnit({ level, units }) {
     setSt({ busy: true })
     try {
       const r = await generateUnit({ level, levelName: `${LEVELS[level].cefr} / ${LEVELS[level].band}`, topicVi: topic, avoid: units.map((u) => `${u.titleVi} (${u.title})`) })
-      const items = (r.items || []).filter((i) => i.en && i.vi && i.ex).map((i) => ({ en: String(i.en), vi: String(i.vi), ex: String(i.ex), ...(i.sym ? { sym: String(i.sym) } : {}) }))
+      const items = normalizeUnitItems(r)
       if (items.length < 5) throw new Error('AI trả về quá ít từ, thử lại nhé.')
       const unit = { id: `cu-${Date.now().toString(36)}`, level, custom: true, emoji: String(r.emoji || '✨').slice(0, 4), title: String(r.title || 'New topic'), titleVi: String(r.titleVi || topic || 'Chủ đề mới'), items }
       update((s) => { (s.customUnits ||= []).push(unit) })
@@ -203,10 +203,11 @@ function UnitPlayer({ unit }) {
   const addMore = async () => {
     setAdding('loading')
     try {
-      const r = await generateUnitItems({ title: `${unit.title} (${unit.titleVi})`, levelName: `${LEVELS[unit.level].cefr} / ${LEVELS[unit.level].band}`, existing: unit.items.map((i) => i.en) })
+      const r = await generateUnitItems({ title: `${unit.title} (${unit.titleVi})`, levelName: `${LEVELS[unit.level]?.cefr} / ${LEVELS[unit.level]?.band}`, existing: unit.items.map((i) => i.en) })
       const have = new Set(unit.items.map((i) => i.en.toLowerCase()))
-      const items = (r.items || []).filter((i) => i.en && i.vi && i.ex && !have.has(i.en.toLowerCase())).map((i) => ({ en: String(i.en), vi: String(i.vi), ex: String(i.ex), ...(i.sym ? { sym: String(i.sym) } : {}) }))
-      update((s) => { s.courseExtra[unit.id] = [...(s.courseExtra[unit.id] || []), ...items] })
+      const items = (r.items || []).filter((i) => !have.has(i.en.toLowerCase()))
+      if (!items.length) { setAdding('❌ AI chưa trả về từ mới hợp lệ. Bấm thử lại (có thể do AI đang quá tải).'); return }
+      update((s) => { s.courseExtra ||= {}; s.courseExtra[unit.id] = [...(s.courseExtra[unit.id] || []), ...items] })
       setAdding(`✅ Đã thêm ${items.length} từ mới.`)
     } catch (e) {
       setAdding('❌ ' + (e.message || e))
@@ -360,7 +361,7 @@ function Practice({ title, unit, items, learnFirst = false, reviewMode = false, 
 
 function LearnCard({ item, settings, onNext }) {
   const [said, setSaid] = useState(null)
-  const play = () => speak(item.en, { voiceName: settings.voiceA, rate: settings.speechRate * 0.9 }).then(() => new Promise((r) => setTimeout(r, 400))).then(() => speak(item.ex, { voiceName: settings.voiceA, rate: settings.speechRate }))
+  const play = () => speakSeq([[item.en, { voiceName: settings.voiceA, rate: settings.speechRate * 0.9 }], [item.ex, { voiceName: settings.voiceA, rate: settings.speechRate }]])
   useEffect(() => { const t = setTimeout(play, 300); return () => { clearTimeout(t); stopSpeaking() } }, []) // tự đọc khi mở thẻ
   const mic = useMic({ onFinal: (t) => setSaid({ t, sc: Math.round(similarity(t, item.ex) * 100) }) })
   useHotkeys({ r: play, Enter: onNext })
